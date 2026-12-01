@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>SocialVerse OS - Pesan, Vortex, m-Banking & Adegan</title>
+  <title>SocialVerse OS - Pesan, Vortex, m-Banking, Galeri, Catatan, Garasi & Adegan</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Font Awesome Icons -->
@@ -76,6 +76,16 @@
       animation: slideDownNotif 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
+    /* Animasi Getar PIN Salah */
+    @keyframes shakeError {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+    .pin-shake {
+      animation: shakeError 0.38s ease-in-out;
+    }
+
     @keyframes pulseRing {
       0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
       70% { transform: scale(1); box-shadow: 0 0 0 18px rgba(16, 185, 129, 0); }
@@ -97,10 +107,10 @@
   <div id="app-shell" class="flex flex-col w-full h-[100dvh] max-w-[1440px] mx-auto bg-slate-950 shadow-2xl overflow-hidden relative">
 
     <!-- ========================================================= -->
-    <!-- HEADS-UP NOTIFICATION BANNER (MUNCUL DI ATAS LAYAR)       -->
+    <!-- HEADS-UP NOTIFICATION BANNER (MUNCUL SAAT HP TERBUKA)     -->
     <!-- ========================================================= -->
     <div id="heads-up-notif" onclick="handleHeadsUpClick()"
-         class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-[120] w-[92%] max-w-md bg-slate-900/95 backdrop-blur-xl text-white border border-slate-700/80 rounded-2xl shadow-2xl p-3.5 cursor-pointer transition hover:bg-slate-800">
+         class="hidden fixed top-11 left-1/2 -translate-x-1/2 z-[120] w-[92%] max-w-md bg-slate-900/95 backdrop-blur-xl text-white border border-slate-700/80 rounded-2xl shadow-2xl p-3.5 cursor-pointer transition hover:bg-slate-800">
       <div class="flex items-start gap-3">
         <div id="hu-icon-wrap" class="w-10 h-10 rounded-xl bg-emerald-500 flex items-center justify-center shrink-0 text-white shadow">
           <i id="hu-icon" class="fa-solid fa-comment-dots text-lg"></i>
@@ -108,7 +118,13 @@
         <div class="flex-1 min-w-0">
           <div class="flex items-center justify-between gap-2">
             <span id="hu-app" class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">Pesan</span>
-            <span id="hu-time" class="text-[11px] text-slate-400">Baru saja</span>
+            <div class="flex items-center gap-2">
+              <span id="hu-time" class="text-[11px] text-slate-400">Baru saja</span>
+              <button type="button" onclick="event.stopPropagation(); dismissHeadsUpNotif();" title="Tutup Notifikasi"
+                      class="w-5 h-5 rounded-full bg-white/10 hover:bg-white/20 text-slate-300 flex items-center justify-center text-[10px]">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
           </div>
           <p id="hu-title" class="text-sm font-bold text-white truncate mt-0.5">Pengirim</p>
           <p id="hu-body" class="text-xs text-slate-300 line-clamp-2 mt-0.5">Isi pesan masuk...</p>
@@ -136,7 +152,7 @@
         <div class="flex items-center gap-1.5 bg-slate-900 px-2 py-1 rounded-full border border-slate-700/80">
           <img id="header-active-avatar" src="" alt="Avatar" class="w-5 h-5 rounded-full object-cover bg-slate-700" />
           <select id="active-account-select" onchange="switchActiveAccount(this.value)"
-                  class="bg-transparent text-xs font-medium text-white focus:outline-none cursor-pointer max-w-[105px] sm:max-w-[155px] truncate">
+                  class="bg-transparent text-xs font-medium text-white focus:outline-none cursor-pointer max-w-[115px] sm:max-w-[165px] truncate">
           </select>
         </div>
 
@@ -144,6 +160,11 @@
                 class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1 transition shadow">
           <i class="fa-solid fa-user-plus text-[10px]"></i>
           <span class="hidden sm:inline">Akun</span>
+        </button>
+
+        <button onclick="openPinSettingsModal()" title="Atur PIN Layar Kunci Akun"
+                class="bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs px-2 py-1 rounded-full transition border border-slate-700">
+          <i class="fa-solid fa-key text-[11px]"></i>
         </button>
 
         <button onclick="openWallpaperModal()" title="Ganti Wallpaper & Latar Chat"
@@ -174,31 +195,82 @@
     <div id="os-screen-area" class="flex-1 flex flex-col overflow-hidden relative os-wallpaper-default bg-cover bg-center">
 
       <!-- ======================================================= -->
-      <!-- VIEW 0: LAYAR TERKUNCI SMARTPHONE (TAMPIL PERTAMA)      -->
+      <!-- VIEW 0: LAYAR TERKUNCI (USAP LAYAR -> KEYPAD PIN)       -->
       <!-- ======================================================= -->
-      <section id="view-lockscreen" class="flex-1 flex flex-col justify-between text-white overflow-y-auto relative bg-black/35 backdrop-blur-[2px]">
-        <div class="w-full max-w-md mx-auto flex-1 flex flex-col px-5 pt-7 pb-4">
+      <section id="view-lockscreen"
+               ontouchstart="handleLockscreenTouchStart(event)"
+               ontouchend="handleLockscreenTouchEnd(event)"
+               class="flex-1 flex flex-col justify-between text-white overflow-hidden relative bg-black/45 backdrop-blur-[3px]">
+        <div class="w-full max-w-md mx-auto flex-1 flex flex-col justify-between px-5 pt-7 pb-5 overflow-hidden">
           <!-- Jam & Tanggal Besar -->
-          <div class="text-center mb-5">
-            <div class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-white/10 backdrop-blur-md mb-1.5">
+          <div class="text-center shrink-0">
+            <div class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-white/10 backdrop-blur-md mb-1">
               <i class="fa-solid fa-lock text-xs text-white/90"></i>
             </div>
-            <div id="ls-clock" class="text-6xl sm:text-7xl font-light tracking-tight text-white drop-shadow-md">09:41</div>
-            <div id="ls-date" class="text-sm font-medium text-slate-200 mt-1 drop-shadow">Selasa, 1 Desember</div>
+            <div id="ls-clock" class="text-5xl sm:text-6xl font-light tracking-tight text-white drop-shadow-md">09:41</div>
+            <div id="ls-date" class="text-xs sm:text-sm font-medium text-slate-200 mt-1 drop-shadow">Rabu, 2 Desember</div>
           </div>
 
-          <!-- Daftar Notifikasi Layar Kunci -->
-          <div id="ls-notif-list" class="space-y-2.5 flex-1 overflow-y-auto pr-0.5 pb-4">
-            <!-- Diisi otomatis via JS -->
+          <!-- TAHAP 1: TAMPILAN NOTIFIKASI BERSIH + PROMPT USAP LAYAR -->
+          <div id="ls-stage-notif" class="flex-1 flex flex-col justify-between min-h-0 mt-5">
+            <!-- Daftar Notifikasi Layar Kunci -->
+            <div id="ls-notif-list" class="space-y-2 flex-1 overflow-y-auto pr-0.5 pb-2">
+              <!-- Diisi otomatis via JS -->
+            </div>
+
+            <!-- Area Usap ke Atas untuk Membuka Kunci -->
+            <div onclick="revealPinKeypad()"
+                 class="pt-4 pb-1 flex flex-col items-center justify-center cursor-pointer group shrink-0">
+              <i class="fa-solid fa-chevron-up text-xs text-white/75 group-hover:-translate-y-1 transition animate-bounce"></i>
+              <span class="text-xs font-medium text-white/90 tracking-wide mt-1 drop-shadow">Usap ke atas untuk membuka</span>
+              <div class="w-28 h-1 rounded-full bg-white/65 mt-2.5 group-hover:bg-white transition"></div>
+            </div>
           </div>
 
-          <!-- Tombol Buka Kunci -->
-          <div class="pt-3 pb-2 flex flex-col items-center">
-            <button onclick="unlockDevice()"
-                    class="w-full py-3 rounded-2xl bg-white/15 hover:bg-white/25 active:scale-[0.99] backdrop-blur-md border border-white/25 text-white font-semibold text-sm flex items-center justify-center gap-2 transition shadow-lg">
-              <i class="fa-solid fa-fingerprint text-emerald-400 text-lg"></i>
-              <span>Ketuk untuk Buka Kunci</span>
-            </button>
+          <!-- TAHAP 2: KEYPAD PIN (MUNCUL SETELAH LAYAR DIUSAP) -->
+          <div id="ls-stage-pin" class="hidden flex-1 flex flex-col justify-end pb-1">
+            <div id="ls-pin-box" class="bg-slate-900/85 backdrop-blur-xl border border-white/15 rounded-3xl p-4 shadow-2xl transition">
+              <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <img id="ls-target-avatar" src="" alt="Target" class="w-8 h-8 rounded-full object-cover border border-white/25" />
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <p id="ls-target-name" class="text-xs font-bold text-white truncate">Rayana Morris</p>
+                      <span id="ls-pin-hint-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono">4 Digit</span>
+                    </div>
+                    <p id="ls-pin-status" class="text-[11px] text-slate-300">Masukkan PIN untuk membuka layar</p>
+                  </div>
+                </div>
+                <button type="button" onclick="hidePinKeypad()" class="text-[11px] text-slate-300 hover:text-white px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 transition">
+                  Kembali
+                </button>
+              </div>
+
+              <!-- Indikator Titik PIN -->
+              <div id="ls-pin-dots" class="flex items-center justify-center gap-3 my-3">
+                <!-- Diisi via JS -->
+              </div>
+
+              <!-- Keypad Angka -->
+              <div class="grid grid-cols-3 gap-2 mt-2">
+                <button type="button" onclick="pressPinDigit('1')" class="py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 active:scale-95 text-base font-semibold transition">1</button>
+                <button type="button" onclick="pressPinDigit('2')" class="py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 active:scale-95 text-base font-semibold transition">2</button>
+                <button type="button" onclick="pressPinDigit('3')" class="py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 active:scale-95 text-base font-semibold transition">3</button>
+                <button type="button" onclick="pressPinDigit('4')" class="py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 active:scale-95 text-base font-semibold transition">4</button>
+                <button type="button" onclick="pressPinDigit('5')" class="py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 active:scale-95 text-base font-semibold transition">5</button>
+                <button type="button" onclick="pressPinDigit('6')" class="py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 active:scale-95 text-base font-semibold transition">6</button>
+                <button type="button" onclick="pressPinDigit('7')" class="py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 active:scale-95 text-base font-semibold transition">7</button>
+                <button type="button" onclick="pressPinDigit('8')" class="py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 active:scale-95 text-base font-semibold transition">8</button>
+                <button type="button" onclick="pressPinDigit('9')" class="py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 active:scale-95 text-base font-semibold transition">9</button>
+                <button type="button" onclick="backspacePinDigit()" class="py-2.5 rounded-2xl bg-white/5 hover:bg-white/15 active:scale-95 text-xs font-semibold text-slate-300 flex items-center justify-center transition">
+                  <i class="fa-solid fa-delete-left text-sm"></i>
+                </button>
+                <button type="button" onclick="pressPinDigit('0')" class="py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 active:scale-95 text-base font-semibold transition">0</button>
+                <button type="button" onclick="verifyPinAndUnlock()" class="py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-xs font-bold text-slate-950 flex items-center justify-center transition shadow">
+                  Buka
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -207,13 +279,13 @@
       <!-- VIEW 1: LAYAR UTAMA HP (HOME SCREEN)                    -->
       <!-- ======================================================= -->
       <section id="view-home" class="hidden flex-1 flex flex-col justify-between text-white overflow-y-auto relative bg-black/20">
-        <div class="w-full max-w-lg mx-auto flex-1 flex flex-col justify-between px-6 pt-8 pb-6">
+        <div class="w-full max-w-lg mx-auto flex-1 flex flex-col justify-between px-6 pt-7 pb-6">
           <!-- Widget Jam & Saldo Cepat -->
           <div>
             <div class="flex items-start justify-between">
               <div>
                 <div id="hs-clock" class="text-5xl font-light tracking-tight text-white drop-shadow">09:41</div>
-                <div id="hs-date" class="text-xs font-medium text-slate-200 mt-1 drop-shadow">Selasa, 1 Desember</div>
+                <div id="hs-date" class="text-xs font-medium text-slate-200 mt-1 drop-shadow">Rabu, 2 Desember</div>
               </div>
               <div onclick="openApp('bank')" class="bg-slate-900/75 backdrop-blur-md border border-white/15 rounded-2xl px-3.5 py-2.5 cursor-pointer hover:bg-slate-800/85 transition shadow-lg">
                 <div class="flex items-center gap-1.5 text-[10px] text-amber-400 font-semibold uppercase tracking-wider">
@@ -224,9 +296,9 @@
             </div>
 
             <!-- Grid Aplikasi Utama -->
-            <div class="grid grid-cols-4 gap-4 sm:gap-6 mt-10">
-              <!-- App 1: Pesan (Logo Pesan Hijau) -->
-              <button onclick="openApp('pesan')" class="flex flex-col items-center gap-2 group">
+            <div class="grid grid-cols-4 gap-4 sm:gap-5 mt-8">
+              <!-- App 1: Pesan -->
+              <button onclick="openApp('pesan')" class="flex flex-col items-center gap-1.5 group">
                 <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-gradient-to-br from-emerald-400 to-green-600 flex items-center justify-center text-white text-2xl sm:text-3xl shadow-lg group-hover:scale-105 transition">
                   <svg class="w-8 h-8 sm:w-9 sm:h-9 fill-current" viewBox="0 0 24 24">
                     <path d="M12 3C6.48 3 2 6.92 2 11.75c0 2.62 1.33 4.97 3.44 6.57-.17 1.37-.79 2.75-1.58 3.65-.22.25-.05.64.28.61 1.78-.16 3.65-.77 4.94-1.58.93.22 1.91.34 2.92.34 5.52 0 10-3.92 10-8.75S17.52 3 12 3zm-3.5 10a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm3.5 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm3.5 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/>
@@ -236,8 +308,8 @@
                 <span class="text-xs font-medium text-white drop-shadow">Pesan</span>
               </button>
 
-              <!-- App 2: Vortex (Rebranding X bertema hitam) -->
-              <button onclick="openApp('vortex')" class="flex flex-col items-center gap-2 group">
+              <!-- App 2: Vortex -->
+              <button onclick="openApp('vortex')" class="flex flex-col items-center gap-1.5 group">
                 <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-black border border-zinc-700 flex items-center justify-center text-white shadow-lg group-hover:scale-105 transition">
                   <svg class="w-8 h-8 sm:w-9 sm:h-9 fill-current" viewBox="0 0 24 24">
                     <path d="M3.5 4h3.4l5.1 11.4L17.1 4h3.4l-7.1 16h-2.8L3.5 4zm6.6 0h3.8l-1.9 4.3L10.1 4z"/>
@@ -247,47 +319,79 @@
               </button>
 
               <!-- App 3: m-Banking -->
-              <button onclick="openApp('bank')" class="flex flex-col items-center gap-2 group">
+              <button onclick="openApp('bank')" class="flex flex-col items-center gap-1.5 group">
                 <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-white text-2xl sm:text-3xl shadow-lg group-hover:scale-105 transition">
                   <i class="fa-solid fa-building-columns"></i>
                 </div>
                 <span class="text-xs font-medium text-white drop-shadow">m-Banking</span>
               </button>
 
-              <!-- App 4: Adegan -->
-              <button onclick="openApp('adegan')" class="flex flex-col items-center gap-2 group">
+              <!-- App 4: Galeri -->
+              <button onclick="openApp('galeri')" class="flex flex-col items-center gap-1.5 group">
+                <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-gradient-to-br from-pink-500 via-rose-500 to-amber-500 flex items-center justify-center text-white text-2xl sm:text-3xl shadow-lg group-hover:scale-105 transition">
+                  <i class="fa-solid fa-images"></i>
+                </div>
+                <span class="text-xs font-medium text-white drop-shadow">Galeri</span>
+              </button>
+
+              <!-- App 5: Catatan (Notes) -->
+              <button onclick="openApp('catatan')" class="flex flex-col items-center gap-1.5 group">
+                <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-gradient-to-br from-yellow-300 to-amber-500 flex items-center justify-center text-slate-900 text-2xl sm:text-3xl shadow-lg group-hover:scale-105 transition">
+                  <i class="fa-solid fa-note-sticky"></i>
+                </div>
+                <span class="text-xs font-medium text-white drop-shadow">Catatan</span>
+              </button>
+
+              <!-- App 6: Garasi / Kendaraan -->
+              <button onclick="openApp('garasi')" class="flex flex-col items-center gap-1.5 group">
+                <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-gradient-to-br from-slate-700 via-zinc-800 to-neutral-950 border border-white/15 flex items-center justify-center text-cyan-400 text-2xl sm:text-3xl shadow-lg group-hover:scale-105 transition">
+                  <i class="fa-solid fa-warehouse"></i>
+                </div>
+                <span class="text-xs font-medium text-white drop-shadow">Garasi</span>
+              </button>
+
+              <!-- App 7: Adegan -->
+              <button onclick="openApp('adegan')" class="flex flex-col items-center gap-1.5 group">
                 <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-gradient-to-br from-indigo-500 to-purple-700 flex items-center justify-center text-white text-2xl sm:text-3xl shadow-lg group-hover:scale-105 transition">
                   <i class="fa-solid fa-clapperboard"></i>
                 </div>
                 <span class="text-xs font-medium text-white drop-shadow">Adegan</span>
               </button>
 
-              <!-- App 5: Pengaturan Notif -->
-              <button onclick="openNotifEditorModal()" class="flex flex-col items-center gap-2 group">
-                <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-gradient-to-br from-rose-500 to-pink-600 flex items-center justify-center text-white text-2xl sm:text-3xl shadow-lg group-hover:scale-105 transition">
-                  <i class="fa-solid fa-bell"></i>
-                </div>
-                <span class="text-xs font-medium text-white drop-shadow">Notif HP</span>
-              </button>
-
-              <!-- App 6: Tema & Wallpaper -->
-              <button onclick="openWallpaperModal()" class="flex flex-col items-center gap-2 group">
-                <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center text-white text-2xl sm:text-3xl shadow-lg group-hover:scale-105 transition">
-                  <i class="fa-solid fa-palette"></i>
-                </div>
-                <span class="text-xs font-medium text-white drop-shadow">Wallpaper</span>
-              </button>
-
-              <!-- App 7: Akun & Kontak -->
-              <button onclick="openContactsModal()" class="flex flex-col items-center gap-2 group">
+              <!-- App 8: Kontak -->
+              <button onclick="openContactsModal()" class="flex flex-col items-center gap-1.5 group">
                 <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-gradient-to-br from-teal-500 to-emerald-700 flex items-center justify-center text-white text-2xl sm:text-3xl shadow-lg group-hover:scale-105 transition">
                   <i class="fa-solid fa-address-book"></i>
                 </div>
                 <span class="text-xs font-medium text-white drop-shadow">Kontak</span>
               </button>
 
-              <!-- App 8: Kunci Layar -->
-              <button onclick="lockDevice()" class="flex flex-col items-center gap-2 group">
+              <!-- App 9: Notif HP -->
+              <button onclick="openNotifEditorModal()" class="flex flex-col items-center gap-1.5 group">
+                <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-gradient-to-br from-rose-500 to-pink-600 flex items-center justify-center text-white text-2xl sm:text-3xl shadow-lg group-hover:scale-105 transition">
+                  <i class="fa-solid fa-bell"></i>
+                </div>
+                <span class="text-xs font-medium text-white drop-shadow">Notif HP</span>
+              </button>
+
+              <!-- App 10: Wallpaper -->
+              <button onclick="openWallpaperModal()" class="flex flex-col items-center gap-1.5 group">
+                <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center text-white text-2xl sm:text-3xl shadow-lg group-hover:scale-105 transition">
+                  <i class="fa-solid fa-palette"></i>
+                </div>
+                <span class="text-xs font-medium text-white drop-shadow">Wallpaper</span>
+              </button>
+
+              <!-- App 11: PIN & Keamanan -->
+              <button onclick="openPinSettingsModal()" class="flex flex-col items-center gap-1.5 group">
+                <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center text-white text-2xl sm:text-3xl shadow-lg group-hover:scale-105 transition">
+                  <i class="fa-solid fa-shield-halved"></i>
+                </div>
+                <span class="text-xs font-medium text-white drop-shadow">Sandi PIN</span>
+              </button>
+
+              <!-- App 12: Kunci Layar -->
+              <button onclick="lockDevice()" class="flex flex-col items-center gap-1.5 group">
                 <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-gradient-to-br from-slate-600 to-slate-800 border border-white/15 flex items-center justify-center text-white text-2xl sm:text-3xl shadow-lg group-hover:scale-105 transition">
                   <i class="fa-solid fa-lock"></i>
                 </div>
@@ -297,7 +401,7 @@
           </div>
 
           <!-- Dock Bawah Home Screen -->
-          <div class="bg-white/10 backdrop-blur-xl border border-white/15 rounded-3xl p-3 flex items-center justify-around shadow-xl mt-6">
+          <div class="bg-white/10 backdrop-blur-xl border border-white/15 rounded-3xl p-3 flex items-center justify-around shadow-xl mt-5">
             <button onclick="openApp('pesan')" class="w-12 h-12 rounded-2xl bg-emerald-500 flex items-center justify-center text-white text-xl shadow hover:scale-105 transition">
               <svg class="w-7 h-7 fill-current" viewBox="0 0 24 24">
                 <path d="M12 3C6.48 3 2 6.92 2 11.75c0 2.62 1.33 4.97 3.44 6.57-.17 1.37-.79 2.75-1.58 3.65-.22.25-.05.64.28.61 1.78-.16 3.65-.77 4.94-1.58.93.22 1.91.34 2.92.34 5.52 0 10-3.92 10-8.75S17.52 3 12 3z"/>
@@ -308,11 +412,11 @@
                 <path d="M3.5 4h3.4l5.1 11.4L17.1 4h3.4l-7.1 16h-2.8L3.5 4z"/>
               </svg>
             </button>
-            <button onclick="openApp('bank')" class="w-12 h-12 rounded-2xl bg-amber-500 flex items-center justify-center text-white text-xl shadow hover:scale-105 transition">
-              <i class="fa-solid fa-building-columns"></i>
+            <button onclick="openApp('galeri')" class="w-12 h-12 rounded-2xl bg-gradient-to-br from-pink-500 to-amber-500 flex items-center justify-center text-white text-xl shadow hover:scale-105 transition">
+              <i class="fa-solid fa-images"></i>
             </button>
-            <button onclick="openApp('adegan')" class="w-12 h-12 rounded-2xl bg-indigo-600 flex items-center justify-center text-white text-xl shadow hover:scale-105 transition">
-              <i class="fa-solid fa-clapperboard"></i>
+            <button onclick="openApp('catatan')" class="w-12 h-12 rounded-2xl bg-amber-400 flex items-center justify-center text-slate-900 text-xl shadow hover:scale-105 transition">
+              <i class="fa-solid fa-note-sticky"></i>
             </button>
           </div>
         </div>
@@ -365,7 +469,7 @@
             <span id="pesan-my-phone" class="text-[11px] font-mono text-slate-500 shrink-0">+62 812-0000-0000</span>
           </div>
 
-          <!-- Bagian Story (Tombol Tambah -> Story Sendiri -> Story Kontak Tersimpan) -->
+          <!-- Bagian Story -->
           <div class="p-3 border-b border-slate-200 bg-slate-50/70 shrink-0">
             <div class="flex items-center justify-between mb-2">
               <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Story</span>
@@ -380,7 +484,7 @@
           <div class="p-2.5 border-b border-slate-200 shrink-0">
             <div class="relative">
               <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-              <input id="pesan-search-input" type="text" oninput="renderPesanChatList()" placeholder="Cari chat atau mulai obrolan..."
+              <input id="pesan-search-input" type="text" oninput="renderPesanChatList()" placeholder="Cari chat atau nomor telepon..."
                      class="w-full bg-slate-100 text-sm pl-9 pr-3 py-1.5 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
             </div>
           </div>
@@ -403,16 +507,13 @@
             <h2 class="text-lg font-bold text-slate-800">Pesan</h2>
           </div>
 
-          <!-- Header Ruang Obrolan (Nama Grup di Atas & Daftar Anggota Jelas di Bawahnya) -->
+          <!-- Header Ruang Obrolan -->
           <div id="pesan-room-header" class="hidden px-2.5 sm:px-3.5 py-2.5 bg-[#f0f2f5] border-b border-slate-200/90 flex items-center justify-between gap-2 shrink-0 z-10">
             <div class="flex items-center gap-2.5 min-w-0 flex-1">
-              <!-- Tombol Kembali -->
               <button onclick="closePesanMobileRoom()" class="text-slate-800 hover:bg-slate-200/70 w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition" title="Kembali">
                 <i class="fa-solid fa-arrow-left text-base"></i>
               </button>
-              <!-- Foto Profil / Grup -->
               <img id="pesan-peer-avatar" src="" alt="Peer" onclick="handleHeaderTitleClick()" class="w-10 h-10 rounded-full object-cover bg-slate-300 shrink-0 cursor-pointer border border-slate-200" />
-              <!-- Nama & Anggota Grup / Status -->
               <div class="min-w-0 flex-1 overflow-hidden">
                 <div class="flex items-center gap-1.5 min-w-0">
                   <h3 id="pesan-peer-name" onclick="handleHeaderTitleClick()" class="font-semibold text-[15px] sm:text-base text-slate-900 truncate cursor-pointer leading-snug">
@@ -420,7 +521,6 @@
                   </h3>
                   <span id="pesan-blocked-badge" class="hidden px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold shrink-0">Diblokir</span>
                 </div>
-                <!-- Subbaris: Agak turun di bawah nama grup & menampilkan minimal 4 nama/kata sebelum "..." -->
                 <p id="pesan-peer-status" onclick="handlePeerStatusClick()" class="text-xs text-slate-600 cursor-pointer leading-snug mt-1 line-clamp-1">
                   online
                 </p>
@@ -474,7 +574,7 @@
             </div>
           </div>
 
-          <!-- Container Balon Pesan (Lama di Atas, Terbaru di Bawah) -->
+          <!-- Container Balon Pesan -->
           <div id="pesan-messages-container" class="hidden flex-1 overflow-y-auto p-3 sm:p-5 space-y-2.5">
             <!-- Diisi via JS -->
           </div>
@@ -535,7 +635,7 @@
               <div class="px-3 py-2 flex items-center gap-2.5">
                 <div class="w-9 h-9 rounded-xl bg-white text-black flex items-center justify-center shadow">
                   <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24">
-                    <path d="M3.5 4h3.4l5.1 11.4L17.1 4h3.4l-7.1 16h-2.8L3.5 4z"/>
+                    <path d="M3.5 4h3.4l5.1 11.4L17.1 4h3.4l-7.1 16h-2.8L3.5 4zm6.6 0h3.8l-1.9 4.3L10.1 4z"/>
                   </svg>
                 </div>
                 <span class="font-extrabold text-lg tracking-tight text-white">Vortex</span>
@@ -602,7 +702,7 @@
               </div>
             </div>
 
-            <!-- SUB-HALAMAN 1: BERANDA VORTEX (SEMUA AKUN & MENGIKUTI) -->
+            <!-- SUB-HALAMAN 1: BERANDA VORTEX -->
             <div id="vx-home-section" class="flex-1 flex flex-col overflow-hidden">
               <!-- Filter Feed -->
               <div class="flex border-b border-zinc-800/90 shrink-0 bg-black">
@@ -693,13 +793,13 @@
                     </button>
                     <img id="vx-dm-peer-avatar" src="" alt="DM Peer" onclick="openVortexProfile(state.activeVxDmPeerId)" class="w-9 h-9 rounded-full object-cover bg-zinc-800 cursor-pointer" />
                     <div class="min-w-0 cursor-pointer" onclick="openVortexProfile(state.activeVxDmPeerId)">
-                      <h4 id="vx-dm-peer-name" class="text-sm font-bold text-white truncate">Nama Akun</h4>
+                      <h4 id="vx-dm-peer-name" class="text-sm font-bold text-white leading-tight">Nama Akun</h4>
                       <p id="vx-dm-peer-handle" class="text-[11px] text-zinc-400 truncate">@username</p>
                     </div>
                   </div>
                 </div>
 
-                <!-- Isi Pesan DM (Lama di Atas, Terbaru di Bawah) -->
+                <!-- Isi Pesan DM -->
                 <div id="vx-dm-messages" class="hidden flex-1 overflow-y-auto p-4 space-y-2.5">
                   <!-- Diisi via JS -->
                 </div>
@@ -819,7 +919,7 @@
                 </div>
                 <div>
                   <label class="block text-xs font-semibold text-slate-600 mb-1">Berita / Catatan</label>
-                  <input id="bank-transfer-note" type="text" placeholder="Contoh: Bayar makan siang"
+                  <input id="bank-transfer-note" type="text" placeholder="Contoh: Belanja & Matcha"
                          class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-amber-500" />
                 </div>
               </div>
@@ -840,7 +940,132 @@
       </section>
 
       <!-- ======================================================= -->
-      <!-- VIEW 5: TAB ADEGAN / STORYTELLER (TERPISAH)             -->
+      <!-- VIEW 5: APLIKASI GALERI (KELOLA & HAPUS MEDIA STORAGE)  -->
+      <!-- ======================================================= -->
+      <section id="view-galeri" class="hidden flex-1 overflow-y-auto bg-slate-950 text-white p-3 sm:p-5">
+        <div class="max-w-4xl mx-auto space-y-4 pb-8">
+          <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-pink-500 to-amber-500 flex items-center justify-center text-white text-lg shadow">
+                <i class="fa-solid fa-images"></i>
+              </div>
+              <div>
+                <h2 class="font-bold text-base text-white">Galeri Perangkat</h2>
+                <p id="galeri-storage-info" class="text-xs text-slate-400">Semua foto & video akun aktif</p>
+              </div>
+            </div>
+            <label class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-2 cursor-pointer shadow transition">
+              <i class="fa-solid fa-plus"></i>
+              <span>Simpan Foto / Video ke Galeri</span>
+              <input type="file" accept="image/*,video/*" onchange="uploadToGallery(event)" class="hidden" />
+            </label>
+          </div>
+
+          <div id="galeri-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+            <!-- Diisi via JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================= -->
+      <!-- VIEW 6: APLIKASI CATATAN / NOTES + LAMPIRAN FOTO        -->
+      <!-- ======================================================= -->
+      <section id="view-catatan" class="hidden flex-1 overflow-y-auto bg-amber-50/70 text-slate-800 p-3 sm:p-5">
+        <div class="max-w-3xl mx-auto space-y-4 pb-8">
+          <div class="bg-white rounded-2xl border border-amber-200 p-4 sm:p-5 shadow-sm">
+            <div class="flex items-center gap-2.5 mb-3">
+              <div class="w-9 h-9 rounded-xl bg-amber-400 text-slate-900 flex items-center justify-center">
+                <i class="fa-solid fa-note-sticky"></i>
+              </div>
+              <div>
+                <h2 class="font-bold text-slate-900 text-base">Catatan Pribadi</h2>
+                <p id="catatan-owner-label" class="text-xs text-slate-500">Catatan tersimpan di perangkat</p>
+              </div>
+            </div>
+
+            <form onsubmit="saveNewNote(event)" class="space-y-3">
+              <input id="note-title-input" type="text" required placeholder="Judul catatan..."
+                     class="w-full text-sm font-semibold border border-slate-300 rounded-xl px-3.5 py-2 focus:outline-none focus:border-amber-500" />
+              <textarea id="note-body-input" rows="3" required placeholder="Tulis isi catatan, jadwal, atau informasi penting di sini..."
+                        class="w-full text-sm border border-slate-300 rounded-xl px-3.5 py-2 focus:outline-none focus:border-amber-500 resize-none"></textarea>
+
+              <div id="note-photo-preview-box" class="hidden relative inline-block">
+                <img id="note-photo-preview-img" src="" class="max-h-40 rounded-xl border border-slate-200 object-cover" />
+                <button type="button" onclick="clearPendingNotePhoto()" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/75 text-white text-xs flex items-center justify-center">
+                  <i class="fa-solid fa-xmark"></i>
+                </button>
+              </div>
+
+              <div class="flex items-center justify-between gap-2 pt-1">
+                <label class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition">
+                  <i class="fa-solid fa-camera"></i>
+                  <span>Lampirkan Foto</span>
+                  <input id="note-photo-input" type="file" accept="image/*" onchange="handleNotePhotoSelect(event)" class="hidden" />
+                </label>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-400 text-xs font-bold shadow transition">
+                  Simpan Catatan
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div id="catatan-list" class="space-y-3">
+            <!-- Diisi via JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================= -->
+      <!-- VIEW 7: APLIKASI GARASI / KENDARAAN                     -->
+      <!-- ======================================================= -->
+      <section id="view-garasi" class="hidden flex-1 overflow-y-auto bg-slate-900 text-white p-3 sm:p-5">
+        <div class="max-w-3xl mx-auto space-y-4 pb-8">
+          <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 flex items-center justify-center text-lg">
+                  <i class="fa-solid fa-warehouse"></i>
+                </div>
+                <div>
+                  <h2 class="font-bold text-base text-white">Garasi & Koleksi Kendaraan</h2>
+                  <p id="garasi-owner-label" class="text-xs text-slate-400">Daftar kendaraan terdaftar</p>
+                </div>
+              </div>
+            </div>
+
+            <form onsubmit="addVehicleEntry(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-slate-800">
+              <input id="veh-name-input" type="text" required placeholder="Nama / Tipe Kendaraan (mis. Porsche 911 GT3)"
+                     class="text-xs bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-cyan-400" />
+              <div class="flex gap-2">
+                <input id="veh-plate-input" type="text" required placeholder="Plat Nomor (mis. AE 1904 RM)"
+                       class="flex-1 text-xs bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono uppercase focus:outline-none focus:border-cyan-400" />
+                <select id="veh-type-input" class="text-xs bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-white">
+                  <option value="Mobil">Mobil</option>
+                  <option value="Motor">Motor</option>
+                </select>
+              </div>
+              <input id="veh-location-input" type="text" placeholder="Lokasi parkir (mis. Garasi Rumah Pohon / Morris Tower)"
+                     class="text-xs bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-cyan-400" />
+              <div class="flex items-center gap-2">
+                <label class="flex-1 text-xs bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-slate-300 cursor-pointer truncate text-center">
+                  <i class="fa-solid fa-image mr-1 text-cyan-400"></i> Foto Kendaraan
+                  <input id="veh-photo-input" type="file" accept="image/*" class="hidden" />
+                </label>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold shrink-0">
+                  + Tambah
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div id="garasi-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- Diisi via JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================= -->
+      <!-- VIEW 8: TAB ADEGAN / STORYTELLER (TERPISAH)             -->
       <!-- ======================================================= -->
       <section id="view-adegan" class="hidden flex-1 overflow-y-auto bg-slate-100 p-3 sm:p-6">
         <div class="max-w-3xl mx-auto space-y-4">
@@ -910,6 +1135,58 @@
   </div>
 
   <!-- ========================================================= -->
+  <!-- MODAL DETAIL POSTINGAN / LIGHTBOX VORTEX                  -->
+  <!-- ========================================================= -->
+  <div id="modal-vx-detail" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-zinc-950 border border-zinc-800 text-zinc-100 rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 border-b border-zinc-800 flex items-center justify-between shrink-0">
+        <h3 class="font-bold text-white text-sm">Detail Postingan</h3>
+        <button onclick="closeModal('modal-vx-detail')" class="w-8 h-8 rounded-full hover:bg-zinc-900 text-zinc-400 hover:text-white flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div id="vx-detail-scroll-body" class="flex-1 overflow-y-auto p-4 space-y-4">
+        <!-- Diisi via JS -->
+      </div>
+      <form onsubmit="submitVxDetailComment(event)" class="p-3 border-t border-zinc-800 bg-zinc-950 flex items-center gap-2 shrink-0">
+        <input id="vx-detail-comment-input" type="text" required placeholder="Tulis balasan untuk postingan ini..."
+               class="flex-1 bg-zinc-900 text-sm text-white border border-zinc-700 rounded-full px-4 py-2 focus:outline-none focus:border-white" />
+        <button type="submit" class="px-4 py-2 rounded-full bg-white hover:bg-zinc-200 text-black text-xs font-bold shrink-0">
+          Balas
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL PENGATURAN PIN LAYAR KUNCI PER AKUN                 -->
+  <!-- ========================================================= -->
+  <div id="modal-pin-settings" class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="font-bold text-slate-800 text-base">Sandi PIN Layar Kunci</h3>
+        <button onclick="closeModal('modal-pin-settings')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <p id="pin-settings-account-label" class="text-xs text-slate-600">Atur PIN 4 atau 6 digit untuk akun aktif.</p>
+      <form onsubmit="saveAccountPin(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">PIN Baru (4 atau 6 Angka)</label>
+          <input id="pin-new-input" type="text" inputmode="numeric" pattern="[0-9]{4}|[0-9]{6}" maxlength="6" required placeholder="Contoh: 1904 atau 190420"
+                 class="w-full text-sm font-mono tracking-widest border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
+          <p class="text-[11px] font-bold text-slate-700">Daftar PIN Perangkat Semua Tokoh:</p>
+          <div id="pin-all-accounts-list" class="text-xs text-slate-600 space-y-1"></div>
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeModal('modal-pin-settings')" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Tutup</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow">Simpan PIN</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
   <!-- MODAL TAMBAH AKUN BARU                                    -->
   <!-- ========================================================= -->
   <div id="modal-account" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
@@ -921,25 +1198,32 @@
       <form onsubmit="createNewAccount(event)" class="space-y-3">
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Tampilan</label>
-          <input id="new-acc-name" type="text" required placeholder="Contoh: Raka Pratama"
+          <input id="new-acc-name" type="text" required placeholder="Contoh: Rayana Morris"
                  class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500" />
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Username Vortex</label>
-            <input id="new-acc-handle" type="text" required placeholder="rakapratama"
+            <input id="new-acc-handle" type="text" required placeholder="rayanamorris"
                    class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Nomor HP (Pesan)</label>
-            <input id="new-acc-phone" type="text" placeholder="+62 813-..."
+            <input id="new-acc-phone" type="text" placeholder="+62 812-..."
                    class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500" />
           </div>
         </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Bio / Status Profil</label>
-          <input id="new-acc-bio" type="text" placeholder="Ada"
-                 class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500" />
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">PIN Layar Kunci (4/6 Digit)</label>
+            <input id="new-acc-pin" type="text" inputmode="numeric" pattern="[0-9]{4}|[0-9]{6}" maxlength="6" value="1234" required
+                   class="w-full text-sm font-mono border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Bio / Status Profil</label>
+            <input id="new-acc-bio" type="text" placeholder="Ada"
+                   class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500" />
+          </div>
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Foto Profil (Opsional)</label>
@@ -979,7 +1263,7 @@
       <form onsubmit="createNewGroup(event)" class="space-y-3">
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Grup</label>
-          <input id="new-group-name" type="text" required placeholder="Contoh: Tim Proyek Kreatif"
+          <input id="new-group-name" type="text" required placeholder="Contoh: Morris Family"
                  class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500" />
         </div>
         <div>
@@ -1299,12 +1583,12 @@
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Judul Notifikasi</label>
-          <input id="ne-title" type="text" required value="Transfer Masuk Rp 1.500.000"
+          <input id="ne-title" type="text" required value="Transfer Masuk Rp 5.000.000"
                  class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2" />
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Isi Keterangan</label>
-          <textarea id="ne-body" rows="2" required class="w-full text-sm border border-slate-300 rounded-xl p-2.5">Anda menerima transfer dana Rp 1.500.000 dari RAKA PRATAMA.</textarea>
+          <textarea id="ne-body" rows="2" required class="w-full text-sm border border-slate-300 rounded-xl p-2.5">Anda menerima transfer dana Rp 5.000.000 dari Valerian Morris.</textarea>
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeModal('modal-notif-editor')" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Batal</button>
@@ -1326,7 +1610,7 @@
       <form onsubmit="confirmBankTopup(event)" class="space-y-3">
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Nominal Isi Saldo (Rp)</label>
-          <input id="topup-amount-input" type="number" min="10000" step="5000" value="1000000" required
+          <input id="topup-amount-input" type="number" min="10000" step="5000" value="2500000" required
                  class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-amber-500" />
         </div>
         <div class="flex justify-end gap-2 pt-2">
@@ -1346,22 +1630,30 @@
         <h3 class="font-bold text-sm text-slate-200">Aplikasi Terbuka</h3>
         <button onclick="closeModal('modal-recent-apps')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <div class="grid grid-cols-2 gap-3">
-        <button onclick="closeModal('modal-recent-apps'); openApp('pesan');" class="p-4 rounded-2xl bg-emerald-600/20 border border-emerald-500/40 hover:bg-emerald-600/30 flex flex-col items-center gap-2">
-          <i class="fa-solid fa-comment-dots text-2xl text-emerald-400"></i>
-          <span class="text-xs font-semibold">Pesan</span>
+      <div class="grid grid-cols-3 gap-2.5">
+        <button onclick="closeModal('modal-recent-apps'); openApp('pesan');" class="p-3 rounded-2xl bg-emerald-600/20 border border-emerald-500/40 hover:bg-emerald-600/30 flex flex-col items-center gap-1.5">
+          <i class="fa-solid fa-comment-dots text-xl text-emerald-400"></i>
+          <span class="text-[11px] font-semibold">Pesan</span>
         </button>
-        <button onclick="closeModal('modal-recent-apps'); openApp('vortex');" class="p-4 rounded-2xl bg-zinc-800 border border-zinc-700 hover:bg-zinc-700 flex flex-col items-center gap-2">
-          <span class="font-extrabold text-xl text-white">V</span>
-          <span class="text-xs font-semibold">Vortex</span>
+        <button onclick="closeModal('modal-recent-apps'); openApp('vortex');" class="p-3 rounded-2xl bg-zinc-800 border border-zinc-700 hover:bg-zinc-700 flex flex-col items-center gap-1.5">
+          <span class="font-extrabold text-lg text-white">V</span>
+          <span class="text-[11px] font-semibold">Vortex</span>
         </button>
-        <button onclick="closeModal('modal-recent-apps'); openApp('bank');" class="p-4 rounded-2xl bg-amber-500/20 border border-amber-500/40 hover:bg-amber-500/30 flex flex-col items-center gap-2">
-          <i class="fa-solid fa-building-columns text-2xl text-amber-400"></i>
-          <span class="text-xs font-semibold">m-Banking</span>
+        <button onclick="closeModal('modal-recent-apps'); openApp('bank');" class="p-3 rounded-2xl bg-amber-500/20 border border-amber-500/40 hover:bg-amber-500/30 flex flex-col items-center gap-1.5">
+          <i class="fa-solid fa-building-columns text-xl text-amber-400"></i>
+          <span class="text-[11px] font-semibold">m-Banking</span>
         </button>
-        <button onclick="closeModal('modal-recent-apps'); openApp('adegan');" class="p-4 rounded-2xl bg-indigo-500/20 border border-indigo-500/40 hover:bg-indigo-500/30 flex flex-col items-center gap-2">
-          <i class="fa-solid fa-clapperboard text-2xl text-indigo-400"></i>
-          <span class="text-xs font-semibold">Adegan</span>
+        <button onclick="closeModal('modal-recent-apps'); openApp('galeri');" class="p-3 rounded-2xl bg-pink-500/20 border border-pink-500/40 hover:bg-pink-500/30 flex flex-col items-center gap-1.5">
+          <i class="fa-solid fa-images text-xl text-pink-400"></i>
+          <span class="text-[11px] font-semibold">Galeri</span>
+        </button>
+        <button onclick="closeModal('modal-recent-apps'); openApp('catatan');" class="p-3 rounded-2xl bg-yellow-500/20 border border-yellow-500/40 hover:bg-yellow-500/30 flex flex-col items-center gap-1.5">
+          <i class="fa-solid fa-note-sticky text-xl text-yellow-400"></i>
+          <span class="text-[11px] font-semibold">Catatan</span>
+        </button>
+        <button onclick="closeModal('modal-recent-apps'); openApp('garasi');" class="p-3 rounded-2xl bg-cyan-500/20 border border-cyan-500/40 hover:bg-cyan-500/30 flex flex-col items-center gap-1.5">
+          <i class="fa-solid fa-warehouse text-xl text-cyan-400"></i>
+          <span class="text-[11px] font-semibold">Garasi</span>
         </button>
       </div>
     </div>
@@ -1392,7 +1684,7 @@
   <!-- JAVASCRIPT UTAMA APLIKASI                                 -->
   <!-- ========================================================= -->
   <script>
-    const STORAGE_KEY = 'socialverse_os_v6_state';
+    const STORAGE_KEY = 'socialverse_os_v8_morris_state';
 
     function makeAvatar(name, bgHex = '10b981') {
       const encoded = encodeURIComponent(name);
@@ -1416,104 +1708,154 @@
     }
 
     function getDefaultState() {
-      const t1 = getRealTimeInfo(-18);
-      const t2 = getRealTimeInfo(-10);
-      const t3 = getRealTimeInfo(-3);
+      const t1 = getRealTimeInfo(-25);
+      const t2 = getRealTimeInfo(-14);
+      const t3 = getRealTimeInfo(-5);
 
       return {
         currentApp: 'lockscreen',
-        activeAccountId: 'acc_1',
-        activePesanChatId: 'acc_2',
+        activeAccountId: 'acc_rayana',
+        lockscreenTargetAccountId: 'acc_rayana',
+        activePesanChatId: 'acc_valerian',
         activePesanChatType: 'user',
         activeVxDmPeerId: null,
-        activeVxProfileId: 'acc_1',
+        activeVxProfileId: 'acc_rayana',
         vortexTab: 'home',
         vortexFeedFilter: 'all',
         osWallpaper: 'default',
         chatBackground: 'default',
         accounts: [
           {
-            id: 'acc_1',
-            name: 'Raka Pratama',
-            handle: 'rakapratama',
-            phone: '+62 812-1111-0001',
-            bio: 'Desainer & penikmat kopi senja.',
+            id: 'acc_rayana',
+            name: 'Rayana Morris',
+            handle: 'rayanamorris',
+            phone: '+62 812-1904-2006',
+            pin: '1904',
+            bio: 'You Only Live Once, Enjoy It Well',
+            profession: 'Model',
+            age: 20,
             onlineStatus: 'online',
-            avatar: makeAvatar('Raka Pratama', '059669'),
-            savedContacts: ['acc_2', 'acc_3'],
-            closeFriends: ['acc_2'],
+            avatar: makeAvatar('Rayana Morris', '059669'),
+            savedContacts: ['acc_valerian', 'acc_theodore', 'acc_andreas', 'acc_mama'],
+            closeFriends: ['acc_theodore', 'acc_valerian'],
             blockedUsers: [],
-            following: ['acc_2', 'acc_3'],
-            bankAccountNo: '8801-4421',
-            bankBalance: 4750000
+            following: ['acc_valerian', 'acc_theodore'],
+            bankAccountNo: '8801-1904',
+            bankBalance: 18500000
           },
           {
-            id: 'acc_2',
-            name: 'Nadia Putri',
-            handle: 'nadiaputri',
-            phone: '+62 812-2222-0002',
-            bio: 'Fotografer jalanan & pejalan malam.',
+            id: 'acc_valerian',
+            name: 'Valerian Morris',
+            handle: 'valerianmorris',
+            phone: '+62 811-2500-0001',
+            pin: '2501',
+            bio: 'Work Smart, Live Peacefully',
+            profession: 'CEO Morris Group',
+            age: 25,
             onlineStatus: 'online',
-            avatar: makeAvatar('Nadia Putri', '0284c7'),
-            savedContacts: ['acc_1', 'acc_3'],
-            closeFriends: ['acc_1'],
+            avatar: makeAvatar('Valerian Morris', '1e293b'),
+            savedContacts: ['acc_rayana', 'acc_theodore', 'acc_leonard', 'acc_andreas', 'acc_mama'],
+            closeFriends: ['acc_rayana'],
             blockedUsers: [],
-            following: ['acc_1', 'acc_3'],
-            bankAccountNo: '8801-7739',
-            bankBalance: 3200000
+            following: ['acc_rayana'],
+            bankAccountNo: '8801-0001',
+            bankBalance: 145000000
           },
           {
-            id: 'acc_3',
-            name: 'Dimas Saputra',
-            handle: 'dimassaputra',
-            phone: '+62 813-3333-0003',
-            bio: 'Koordinator tim kreatif.',
-            onlineStatus: 'terakhir dilihat hari ini pukul 08.15',
-            avatar: makeAvatar('Dimas Saputra', '7c3aed'),
-            savedContacts: ['acc_1', 'acc_2'],
-            closeFriends: ['acc_1'],
+            id: 'acc_theodore',
+            name: 'Theodore Roosevelt',
+            handle: 'theodoreroosevelt',
+            phone: '+62 812-2100-7788',
+            pin: '2100',
+            bio: "Don't Disturb, Golf is Number One",
+            profession: 'Aktor',
+            age: 21,
+            onlineStatus: 'online',
+            avatar: makeAvatar('Theodore Roosevelt', '0284c7'),
+            savedContacts: ['acc_rayana', 'acc_valerian'],
+            closeFriends: ['acc_rayana'],
             blockedUsers: [],
-            following: ['acc_1'],
-            bankAccountNo: '8801-9104',
-            bankBalance: 6500000
+            following: ['acc_rayana', 'acc_valerian'],
+            bankAccountNo: '8801-7788',
+            bankBalance: 32000000
           },
           {
-            id: 'acc_4',
-            name: 'Sinta Maharani',
-            handle: 'sintamaharani',
-            phone: '+62 857-4444-0004',
-            bio: 'Akun baru.',
+            id: 'acc_leonard',
+            name: 'Leonard Frederick',
+            handle: 'leonardfrederick',
+            phone: '+62 813-9900-2404',
+            pin: '2404',
+            bio: 'The Secret Is Kept',
+            profession: 'Bodyguard',
+            age: 24,
             onlineStatus: 'online',
-            avatar: makeAvatar('Sinta Maharani', 'e11d48'),
-            savedContacts: [],
+            avatar: makeAvatar('Leonard Frederick', '334155'),
+            savedContacts: ['acc_andreas', 'acc_valerian'],
             closeFriends: [],
             blockedUsers: [],
-            following: ['acc_1'],
-            bankAccountNo: '8801-5512',
-            bankBalance: 1850000
+            following: [],
+            bankAccountNo: '8801-2404',
+            bankBalance: 9500000
+          },
+          {
+            id: 'acc_andreas',
+            name: 'Andreas M',
+            handle: 'andreasmorris',
+            phone: '+62 811-1000-0099',
+            pin: '1099',
+            bio: 'Morris Group',
+            profession: 'Chairman Morris Group',
+            age: 52,
+            onlineStatus: 'terakhir dilihat hari ini pukul 08.10',
+            avatar: makeAvatar('Andreas M', '7c3aed'),
+            savedContacts: ['acc_rayana', 'acc_valerian', 'acc_leonard', 'acc_mama'],
+            closeFriends: ['acc_rayana', 'acc_valerian', 'acc_mama'],
+            blockedUsers: [],
+            following: ['acc_rayana', 'acc_valerian'],
+            bankAccountNo: '8801-0099',
+            bankBalance: 500000000
+          },
+          {
+            id: 'acc_mama',
+            name: 'Mama',
+            handle: 'mamamorris',
+            phone: '+62 811-1000-0088',
+            pin: '1088',
+            bio: 'Family First',
+            profession: 'Ibu',
+            age: 49,
+            onlineStatus: 'online',
+            avatar: makeAvatar('Mama', 'e11d48'),
+            savedContacts: ['acc_rayana', 'acc_valerian', 'acc_andreas'],
+            closeFriends: ['acc_rayana', 'acc_valerian', 'acc_andreas'],
+            blockedUsers: [],
+            following: ['acc_rayana', 'acc_valerian'],
+            bankAccountNo: '8801-0088',
+            bankBalance: 250000000
           }
         ],
         groups: [
           {
-            id: 'grp_1',
-            name: 'Tim Proyek Kreatif',
-            description: 'Grup koordinasi proyek dan jadwal pertemuan.',
-            avatar: makeAvatar('Tim Proyek', '0284c7'),
-            members: ['acc_1', 'acc_2', 'acc_3', 'acc_4']
+            id: 'grp_morris',
+            name: 'Morris Family',
+            description: 'Grup keluarga inti Morris.',
+            avatar: makeAvatar('Morris Family', '0f172a'),
+            members: ['acc_rayana', 'acc_valerian', 'acc_andreas', 'acc_mama']
           }
         ],
         pesanMessages: [
           {
             id: 'm_1',
             chatType: 'user',
-            senderId: 'acc_2',
-            receiverId: 'acc_1',
+            senderId: 'acc_valerian',
+            receiverId: 'acc_rayana',
             type: 'text',
-            text: 'Halo Raka! Jadi ketemu jam 4 sore ini?',
+            text: 'Ray, jadwal pemotretanmu hari ini selesai jam berapa? Pastikan pengawalan tetap jalan.',
             mediaUrl: null,
+            mediaDeleted: false,
             replyToId: null,
             delivered: true,
-            readBy: ['acc_1'],
+            readBy: ['acc_rayana'],
             timestamp: t1.timestamp,
             time: t1.timeStr,
             date: t1.dateStr
@@ -1521,29 +1863,63 @@
           {
             id: 'm_2',
             chatType: 'user',
-            senderId: 'acc_1',
-            receiverId: 'acc_2',
+            senderId: 'acc_rayana',
+            receiverId: 'acc_valerian',
             type: 'text',
-            text: 'Jadi dong Nadia! Aku bawa laptop sekalian.',
+            text: 'Sore ini beres, Kak. Abis itu aku mau mampir beli matcha sebentar.',
             mediaUrl: null,
+            mediaDeleted: false,
             replyToId: 'm_1',
             delivered: true,
-            readBy: ['acc_2'],
+            readBy: ['acc_valerian'],
             timestamp: t2.timestamp,
             time: t2.timeStr,
             date: t2.dateStr
           },
           {
             id: 'm_3',
-            chatType: 'group',
-            senderId: 'acc_3',
-            groupId: 'grp_1',
+            chatType: 'user',
+            senderId: 'acc_theodore',
+            receiverId: 'acc_rayana',
             type: 'text',
-            text: 'Teman-teman jangan lupa jadwal pertemuan besok pagi pukul 09.00 WIB ya.',
+            text: 'Rayanaaa! Nanti temenin gue latihan golf bentar dong, bosen sendirian nih.',
             mediaUrl: null,
+            mediaDeleted: false,
             replyToId: null,
             delivered: true,
-            readBy: ['acc_1', 'acc_3'],
+            readBy: [],
+            timestamp: t2.timestamp + 20000,
+            time: t2.timeStr,
+            date: t2.dateStr
+          },
+          {
+            id: 'm_4',
+            chatType: 'user',
+            senderId: 'acc_leonard',
+            receiverId: 'acc_rayana',
+            type: 'text',
+            text: 'Selamat siang Nona Rayana. Saya sudah bersiaga di dekat gerbang utama sesuai instruksi Tuan Andreas.',
+            mediaUrl: null,
+            mediaDeleted: false,
+            replyToId: null,
+            delivered: true,
+            readBy: [],
+            timestamp: t3.timestamp,
+            time: t3.timeStr,
+            date: t3.dateStr
+          },
+          {
+            id: 'm_5',
+            chatType: 'group',
+            senderId: 'acc_andreas',
+            groupId: 'grp_morris',
+            type: 'text',
+            text: 'Malam ini usahakan semua sudah di rumah sebelum makan malam keluarga.',
+            mediaUrl: null,
+            mediaDeleted: false,
+            replyToId: null,
+            delivered: true,
+            readBy: ['acc_rayana', 'acc_valerian', 'acc_andreas', 'acc_mama'],
             timestamp: t3.timestamp,
             time: t3.timeStr,
             date: t3.dateStr
@@ -1552,10 +1928,10 @@
         pesanStories: [
           {
             id: 'ps_1',
-            accountId: 'acc_2',
+            accountId: 'acc_theodore',
             type: 'text',
-            text: 'Hunting foto sore ini di alun-alun kota!',
-            bg: 'from-sky-500 to-indigo-700',
+            text: 'Pagi-pagi di lapangan golf, cuaca cerah banget!',
+            bg: 'from-emerald-500 to-teal-700',
             mediaUrl: null,
             caption: '',
             audience: 'all',
@@ -1567,10 +1943,10 @@
         vortexStories: [
           {
             id: 'vs_1',
-            accountId: 'acc_2',
+            accountId: 'acc_rayana',
             type: 'text',
-            text: 'Sedang menyusun utas baru di Vortex!',
-            bg: 'from-zinc-800 to-black',
+            text: 'Iced matcha + pemandangan langit sore = mood booster terbaik.',
+            bg: 'from-emerald-500 to-teal-700',
             mediaUrl: null,
             caption: '',
             audience: 'all',
@@ -1582,18 +1958,19 @@
         vortexPosts: [
           {
             id: 'vp_1',
-            accountId: 'acc_2',
-            text: 'Langit senja hari ini luar biasa bersih. Kadang jeda sejenak dari layar bikin pikiran jauh lebih jernih.',
+            accountId: 'acc_rayana',
+            text: 'Pemotretan hari ini berjalan lancar. Terima kasih untuk semua tim yang sudah bekerja keras di lokasi!',
             mediaType: null,
             mediaUrl: null,
+            mediaDeleted: false,
             repostOf: null,
-            likes: ['acc_1', 'acc_3'],
+            likes: ['acc_theodore', 'acc_valerian'],
             comments: [
               {
                 id: 'vc_1',
-                accountId: 'acc_1',
+                accountId: 'acc_theodore',
                 replyToHandle: null,
-                text: 'Setuju banget Nadia! Warnanya pasti cantik.',
+                text: 'Keren terus bestie gue! Habis ini jangan lupa traktir matcha.',
                 timestamp: t2.timestamp,
                 time: t2.timeStr
               }
@@ -1604,12 +1981,27 @@
           },
           {
             id: 'vp_2',
-            accountId: 'acc_1',
-            text: 'Baru selesai merapikan sketsa desain baru. Kopi kedua hari ini resmi habis!',
+            accountId: 'acc_valerian',
+            text: 'Integritas dan ketepatan berita tetap menjadi prioritas utama Morris Group di setiap lini media.',
             mediaType: null,
             mediaUrl: null,
+            mediaDeleted: false,
             repostOf: null,
-            likes: ['acc_2'],
+            likes: ['acc_rayana'],
+            comments: [],
+            timestamp: t2.timestamp,
+            time: t2.timeStr,
+            date: t2.dateStr
+          },
+          {
+            id: 'vp_3',
+            accountId: 'acc_theodore',
+            text: 'Selesai syuting lebih awal, waktunya turun ke lapangan golf sebelum matahari terbenam.',
+            mediaType: null,
+            mediaUrl: null,
+            mediaDeleted: false,
+            repostOf: null,
+            likes: ['acc_rayana'],
             comments: [],
             timestamp: t3.timestamp,
             time: t3.timeStr,
@@ -1619,22 +2011,12 @@
         vortexDms: [
           {
             id: 'vdm_1',
-            senderId: 'acc_2',
-            receiverId: 'acc_1',
-            text: 'Hai Raka, cek DM ini ya!',
+            senderId: 'acc_theodore',
+            receiverId: 'acc_rayana',
+            text: 'Ray, cek chat di Pesan ya, gue ngajak main golf!',
             mediaType: null,
             mediaUrl: null,
-            timestamp: t1.timestamp,
-            time: t1.timeStr,
-            date: t1.dateStr
-          },
-          {
-            id: 'vdm_2',
-            senderId: 'acc_1',
-            receiverId: 'acc_2',
-            text: 'Siap Nadia, sudah aku baca!',
-            mediaType: null,
-            mediaUrl: null,
+            mediaDeleted: false,
             timestamp: t2.timestamp,
             time: t2.timeStr,
             date: t2.dateStr
@@ -1643,44 +2025,95 @@
         bankTransactions: [
           {
             id: 'tx_1',
-            fromAccountId: 'acc_3',
-            toAccountId: 'acc_1',
-            amount: 500000,
-            note: 'Dana operasional proyek',
+            fromAccountId: 'acc_valerian',
+            toAccountId: 'acc_rayana',
+            amount: 5000000,
+            note: 'Uang saku & kebutuhan pemotretan',
             timestamp: t1.timestamp,
             time: t1.timeStr,
             date: t1.dateStr
           }
         ],
+        galleryItems: [
+          {
+            id: 'gal_1',
+            accountId: 'acc_rayana',
+            type: 'image',
+            title: 'Pemandangan Tebing & Langit Sore',
+            url: 'https://placehold.co/800x600/065f46/ecfdf5?text=Pemandangan+Tebing+%26+Matcha',
+            source: 'Galeri Perangkat',
+            timestamp: t1.timestamp,
+            date: t1.dateStr
+          }
+        ],
+        notes: [
+          {
+            id: 'note_1',
+            accountId: 'acc_rayana',
+            title: 'Jadwal Pemotretan & Kafe Matcha',
+            body: '1. Pemotretan majalah pukul 13.00 di Studio Pusat.\n2. Mampir ke Matcha House sebelum pulang ke rumah pohon.\n3. Pastikan gerbang utama terkunci.',
+            photoUrl: null,
+            date: t1.fullStr
+          }
+        ],
+        vehicles: [
+          {
+            id: 'veh_1',
+            accountId: 'acc_rayana',
+            name: 'Mercedes-AMG GT Coupe',
+            plate: 'AE 1904 RM',
+            type: 'Mobil',
+            location: 'Garasi Pekarangan Rumah Pohon',
+            photoUrl: 'https://placehold.co/800x450/0f172a/38bdf8?text=Mercedes-AMG+GT+Coupe'
+          },
+          {
+            id: 'veh_2',
+            accountId: 'acc_valerian',
+            name: 'Maybach S-Class Executive',
+            plate: 'AE 1 MG',
+            type: 'Mobil',
+            location: 'Basement Morris Group Tower',
+            photoUrl: 'https://placehold.co/800x450/1e293b/f8fafc?text=Maybach+S-Class'
+          },
+          {
+            id: 'veh_3',
+            accountId: 'acc_leonard',
+            name: 'Ducati Streetfighter V4',
+            plate: 'AE 2404 LF',
+            type: 'Motor',
+            location: 'Pos Gerbang Tebing',
+            photoUrl: 'https://placehold.co/800x450/18181b/f43f5e?text=Ducati+Streetfighter+V4'
+          }
+        ],
         lockNotifications: [
           {
             id: 'ln_1',
-            type: 'bank',
-            appName: 'VerseBank',
-            title: 'Transfer Masuk Rp 500.000',
-            body: 'Anda menerima transfer Rp 500.000 dari Dimas Saputra.',
-            time: t1.timeStr,
-            targetApp: 'bank',
-            targetChatId: null
+            type: 'pesan',
+            appName: 'Pesan',
+            title: '+62 813-9900-2404',
+            body: 'Selamat siang Nona Rayana. Saya sudah bersiaga di dekat gerbang utama sesuai instruksi Tuan Andreas.',
+            time: t3.timeStr,
+            targetApp: 'pesan',
+            targetChatId: 'acc_leonard'
           },
           {
             id: 'ln_2',
-            type: 'pesan',
-            appName: 'Pesan',
-            title: 'Nadia Putri',
-            body: 'Halo Raka! Jadi ketemu jam 4 sore ini?',
-            time: t2.timeStr,
-            targetApp: 'pesan',
-            targetChatId: 'acc_2'
+            type: 'bank',
+            appName: 'VerseBank',
+            title: 'Transfer Masuk Rp 5.000.000',
+            body: 'Anda menerima transfer Rp 5.000.000 dari Valerian Morris.',
+            time: t1.timeStr,
+            targetApp: 'bank',
+            targetChatId: null
           }
         ],
         scenes: [
           {
             id: 'sc_1',
             entryType: 'narration',
-            accountId: 'acc_1',
+            accountId: 'acc_rayana',
             actionNote: '',
-            text: 'Hujan rintik mulai turun membasahi kaca jendela kafe di sudut kota.',
+            text: 'Cahaya matahari siang menembus dedaunan pekarangan rumah pohon di tepi tebing kota Aestheria, sementara angin membawa aroma dedaunan dan segelas matcha dingin di meja gazebo.',
             time: t1.timeStr
           }
         ]
@@ -1707,10 +2140,12 @@
       } catch (e) {}
     }
 
+    let enteredPinBuffer = '';
     let pendingPesanMedia = null;
     let pendingReplyMessageId = null;
     let pendingVxMedia = null;
     let pendingVxDmMedia = null;
+    let pendingNotePhotoUrl = null;
     let storyModalContext = 'pesan';
     let storyMode = 'text';
     let storyAudience = 'all';
@@ -1718,6 +2153,7 @@
     let activeRepostTargetId = null;
     let activeVxCommentPostId = null;
     let activeVxCommentReplyHandle = null;
+    let activeVxDetailPostId = null;
     let sceneEntryType = 'narration';
 
     let storyViewerItems = [];
@@ -1730,6 +2166,7 @@
 
     let headsUpTimer = null;
     let lastHeadsUpAction = null;
+    let lockscreenTouchStartY = 0;
 
     function getAccountById(id) {
       return state.accounts.find(a => a.id === id) || state.accounts[0];
@@ -1872,8 +2309,170 @@
     }
 
     // =========================================================
-    // NOTIFIKASI HEADS-UP & LAYAR KUNCI
+    // SISTEM PIN / SANDI KHUSUS PER AKUN DI LAYAR KUNCI
     // =========================================================
+    function handleLockscreenTouchStart(event) {
+      if (event.touches && event.touches.length > 0) {
+        lockscreenTouchStartY = event.touches[0].clientY;
+      }
+    }
+
+    function handleLockscreenTouchEnd(event) {
+      if (!event.changedTouches || event.changedTouches.length === 0) return;
+      const deltaY = lockscreenTouchStartY - event.changedTouches[0].clientY;
+      if (deltaY > 45) {
+        revealPinKeypad();
+      } else if (deltaY < -45) {
+        hidePinKeypad();
+      }
+    }
+
+    function revealPinKeypad() {
+      const stageNotif = document.getElementById('ls-stage-notif');
+      const stagePin = document.getElementById('ls-stage-pin');
+      if (stageNotif) stageNotif.classList.add('hidden');
+      if (stagePin) stagePin.classList.remove('hidden');
+      renderLockscreenPinUI();
+    }
+
+    function hidePinKeypad() {
+      enteredPinBuffer = '';
+      const stageNotif = document.getElementById('ls-stage-notif');
+      const stagePin = document.getElementById('ls-stage-pin');
+      if (stagePin) stagePin.classList.add('hidden');
+      if (stageNotif) stageNotif.classList.remove('hidden');
+    }
+
+    function renderLockscreenPinUI() {
+      const targetId = state.lockscreenTargetAccountId || state.activeAccountId;
+      const targetAcc = getAccountById(targetId);
+
+      const avatarEl = document.getElementById('ls-target-avatar');
+      const nameEl = document.getElementById('ls-target-name');
+      const hintEl = document.getElementById('ls-pin-hint-badge');
+      const dotsEl = document.getElementById('ls-pin-dots');
+      if (!avatarEl || !nameEl || !hintEl || !dotsEl) return;
+
+      avatarEl.src = targetAcc.avatar;
+      nameEl.textContent = targetAcc.name;
+      const expectedLen = (targetAcc.pin || '1234').length;
+      hintEl.textContent = `${expectedLen} Digit`;
+
+      const dotCount = Math.max(expectedLen, enteredPinBuffer.length);
+      let dotsHtml = '';
+      for (let i = 0; i < dotCount; i++) {
+        const filled = i < enteredPinBuffer.length;
+        dotsHtml += `<span class="w-3 h-3 rounded-full transition ${filled ? 'bg-emerald-400 scale-110 shadow' : 'bg-white/25'}"></span>`;
+      }
+      dotsEl.innerHTML = dotsHtml;
+    }
+
+    function selectLockscreenAccount(accId) {
+      state.lockscreenTargetAccountId = accId;
+      enteredPinBuffer = '';
+      const statusEl = document.getElementById('ls-pin-status');
+      if (statusEl) {
+        statusEl.textContent = 'Masukkan PIN untuk membuka layar';
+        statusEl.className = 'text-[11px] text-slate-300';
+      }
+      renderLockscreenPinUI();
+    }
+
+    function pressPinDigit(digit) {
+      const targetAcc = getAccountById(state.lockscreenTargetAccountId || state.activeAccountId);
+      const maxLen = Math.max(6, (targetAcc.pin || '1234').length);
+      if (enteredPinBuffer.length >= maxLen) return;
+
+      enteredPinBuffer += digit;
+      renderLockscreenPinUI();
+
+      const expectedPin = String(targetAcc.pin || '1234');
+      if (enteredPinBuffer.length === expectedPin.length) {
+        if (enteredPinBuffer === expectedPin) {
+          verifyPinAndUnlock();
+        } else {
+          triggerWrongPinFeedback();
+        }
+      }
+    }
+
+    function backspacePinDigit() {
+      enteredPinBuffer = enteredPinBuffer.slice(0, -1);
+      renderLockscreenPinUI();
+    }
+
+    function clearPinInput() {
+      enteredPinBuffer = '';
+      document.getElementById('ls-pin-status').textContent = 'Masukkan PIN untuk membuka layar';
+      document.getElementById('ls-pin-status').className = 'text-[11px] text-slate-300';
+      renderLockscreenPinUI();
+    }
+
+    function triggerWrongPinFeedback() {
+      const box = document.getElementById('ls-pin-box');
+      const statusEl = document.getElementById('ls-pin-status');
+      statusEl.textContent = 'PIN salah! Silakan coba lagi.';
+      statusEl.className = 'text-[11px] text-rose-400 font-semibold';
+
+      box.classList.remove('pin-shake');
+      void box.offsetWidth;
+      box.classList.add('pin-shake');
+
+      setTimeout(() => {
+        enteredPinBuffer = '';
+        renderLockscreenPinUI();
+      }, 420);
+    }
+
+    function verifyPinAndUnlock() {
+      const targetAcc = getAccountById(state.lockscreenTargetAccountId || state.activeAccountId);
+      const expectedPin = String(targetAcc.pin || '1234');
+      if (enteredPinBuffer === expectedPin) {
+        enteredPinBuffer = '';
+        switchActiveAccount(targetAcc.id);
+        openApp('home');
+      } else {
+        triggerWrongPinFeedback();
+      }
+    }
+
+    function openPinSettingsModal() {
+      const me = getAccountById(state.activeAccountId);
+      document.getElementById('pin-settings-account-label').textContent = `Atur PIN layar kunci khusus untuk perangkat ${me.name}:`;
+      document.getElementById('pin-new-input').value = me.pin || '1234';
+
+      const listEl = document.getElementById('pin-all-accounts-list');
+      listEl.innerHTML = state.accounts.map(acc => `
+        <div class="flex items-center justify-between py-0.5">
+          <span>${escapeHtml(acc.name)}</span>
+          <span class="font-mono font-bold text-slate-800">${escapeHtml(acc.pin || '1234')}</span>
+        </div>
+      `).join('');
+
+      document.getElementById('modal-pin-settings').classList.remove('hidden');
+    }
+
+    function saveAccountPin(event) {
+      event.preventDefault();
+      const val = document.getElementById('pin-new-input').value.trim();
+      if (!/^\d{4}$|^\d{6}$/.test(val)) return;
+
+      const me = getAccountById(state.activeAccountId);
+      me.pin = val;
+      saveState();
+      closeModal('modal-pin-settings');
+      if (state.currentApp === 'lockscreen') renderLockscreenPinUI();
+    }
+
+    // =========================================================
+    // NOTIFIKASI HEADS-UP (60 DETIK SAAT HP TERBUKA) & LAYAR KUNCI
+    // =========================================================
+    function dismissHeadsUpNotif() {
+      clearTimeout(headsUpTimer);
+      const banner = document.getElementById('heads-up-notif');
+      if (banner) banner.classList.add('hidden');
+    }
+
     function pushPhoneNotification({ type, appName, title, body, targetApp, targetChatId = null }) {
       const now = getRealTimeInfo();
       const newNotif = {
@@ -1890,6 +2489,11 @@
       if (state.lockNotifications.length > 25) state.lockNotifications.pop();
       saveState();
       renderLockscreenNotifications();
+
+      // Banner notifikasi atas hanya muncul ketika perangkat sudah terbuka (bukan di layar kunci)
+      if (state.currentApp === 'lockscreen') {
+        return;
+      }
 
       const banner = document.getElementById('heads-up-notif');
       const iconWrap = document.getElementById('hu-icon-wrap');
@@ -1916,16 +2520,21 @@
       void banner.offsetWidth;
       banner.classList.add('notif-banner-enter');
 
+      // Bertahan selama 60 detik (1 menit) agar mudah di-screenshot untuk kebutuhan AU
       clearTimeout(headsUpTimer);
       headsUpTimer = setTimeout(() => {
         banner.classList.add('hidden');
-      }, 4200);
+      }, 60000);
     }
 
     function handleHeadsUpClick() {
-      document.getElementById('heads-up-notif').classList.add('hidden');
+      dismissHeadsUpNotif();
       if (!lastHeadsUpAction) return;
-      if (state.currentApp === 'lockscreen') unlockDevice();
+      if (state.currentApp === 'lockscreen') {
+        revealPinKeypad();
+        document.getElementById('ls-pin-status').textContent = 'Masukkan PIN untuk membuka notifikasi';
+        return;
+      }
       if (lastHeadsUpAction.targetApp === 'pesan') {
         openApp('pesan');
         if (lastHeadsUpAction.targetChatId) openPesanChat(lastHeadsUpAction.targetChatId, 'user');
@@ -1939,7 +2548,7 @@
       if (!container) return;
 
       if (state.lockNotifications.length === 0) {
-        container.innerHTML = `<div class="text-center py-6 text-white/50 text-xs">Tidak ada notifikasi baru</div>`;
+        container.innerHTML = `<div class="text-center py-4 text-white/50 text-xs">Tidak ada notifikasi baru</div>`;
         return;
       }
 
@@ -1953,7 +2562,7 @@
 
         return `
           <div onclick="openNotificationTarget('${n.id}')"
-               class="bg-slate-900/75 hover:bg-slate-900/90 backdrop-blur-xl border border-white/15 rounded-2xl p-3 shadow-lg cursor-pointer transition">
+               class="bg-slate-900/75 hover:bg-slate-900/90 backdrop-blur-xl border border-white/15 rounded-2xl p-2.5 shadow-lg cursor-pointer transition">
             <div class="flex items-start gap-2.5">
               ${iconHtml}
               <div class="flex-1 min-w-0">
@@ -1971,9 +2580,15 @@
     }
 
     function openNotificationTarget(notifId) {
+      if (state.currentApp === 'lockscreen') {
+        revealPinKeypad();
+        const statusEl = document.getElementById('ls-pin-status');
+        statusEl.textContent = 'Masukkan PIN perangkat terlebih dahulu';
+        statusEl.className = 'text-[11px] text-amber-300 font-semibold';
+        return;
+      }
       const n = state.lockNotifications.find(x => x.id === notifId);
       if (!n) return;
-      unlockDevice();
       if (n.targetApp === 'pesan') {
         openApp('pesan');
         if (n.targetChatId) openPesanChat(n.targetChatId, 'user');
@@ -1993,20 +2608,20 @@
       const bodyInput = document.getElementById('ne-body');
       if (type === 'bank') {
         appInput.value = 'VerseBank';
-        titleInput.value = 'Transfer Masuk Rp 2.500.000';
-        bodyInput.value = 'Dana masuk Rp 2.500.000 ke rekening Anda.';
+        titleInput.value = 'Transfer Masuk Rp 5.000.000';
+        bodyInput.value = 'Dana masuk Rp 5.000.000 dari Valerian Morris.';
       } else if (type === 'pesan') {
         appInput.value = 'Pesan';
-        titleInput.value = 'Pesan Baru';
-        bodyInput.value = 'Halo, bisa bicara sebentar?';
+        titleInput.value = 'Theodore Roosevelt';
+        bodyInput.value = 'Ray, jadi ke lapangan golf sore ini?';
       } else if (type === 'vortex') {
         appInput.value = 'Vortex';
-        titleInput.value = 'Sebutan Baru';
-        bodyInput.value = 'Seseorang membalas postingan Anda.';
+        titleInput.value = 'Balasan Baru';
+        bodyInput.value = 'Seseorang membalas postingan Anda di Vortex.';
       } else {
         appInput.value = 'Pengingat';
-        titleInput.value = 'Jadwal Hari Ini';
-        bodyInput.value = 'Pertemuan pukul 15.00 WIB.';
+        titleInput.value = 'Jadwal Pemotretan';
+        bodyInput.value = 'Sesi foto lokasi dimulai pukul 14.00 WIB.';
       }
     }
 
@@ -2029,13 +2644,18 @@
       state.currentApp = appName;
       saveState();
 
-      const views = ['lockscreen', 'home', 'pesan', 'vortex', 'bank', 'adegan'];
+      const views = ['lockscreen', 'home', 'pesan', 'vortex', 'bank', 'galeri', 'catatan', 'garasi', 'adegan'];
       views.forEach(v => {
         const el = document.getElementById(`view-${v}`);
         if (el) el.classList.toggle('hidden', v !== appName);
       });
 
-      if (appName === 'lockscreen') renderLockscreenNotifications();
+      if (appName === 'lockscreen') {
+        dismissHeadsUpNotif();
+        hidePinKeypad();
+        renderLockscreenPinUI();
+        renderLockscreenNotifications();
+      }
       if (appName === 'home') renderHomeScreenWidgets();
       if (appName === 'pesan') {
         markActivePesanChatAsRead();
@@ -2043,22 +2663,19 @@
       }
       if (appName === 'vortex') renderVortexAll();
       if (appName === 'bank') renderBankApp();
+      if (appName === 'galeri') renderGalleryApp();
+      if (appName === 'catatan') renderNotesApp();
+      if (appName === 'garasi') renderGarageApp();
       if (appName === 'adegan') renderSceneTimeline();
     }
 
     function lockDevice() {
+      state.lockscreenTargetAccountId = state.activeAccountId;
       openApp('lockscreen');
     }
 
-    function unlockDevice() {
-      openApp('home');
-    }
-
     function handleOsHomeButton() {
-      if (state.currentApp === 'lockscreen') {
-        unlockDevice();
-        return;
-      }
+      if (state.currentApp === 'lockscreen') return;
       openApp('home');
     }
 
@@ -2153,6 +2770,7 @@
 
     function switchActiveAccount(accountId) {
       state.activeAccountId = accountId;
+      state.lockscreenTargetAccountId = accountId;
       state.activeVxDmPeerId = null;
       if (state.activePesanChatType === 'user' && state.activePesanChatId === accountId) {
         const other = state.accounts.find(a => a.id !== accountId);
@@ -2162,12 +2780,16 @@
       renderAccountSelector();
       renderHomeScreenWidgets();
 
+      if (state.currentApp === 'lockscreen') renderLockscreenPinUI();
       if (state.currentApp === 'pesan') {
         markActivePesanChatAsRead();
         renderPesanAll();
       }
       if (state.currentApp === 'vortex') renderVortexAll();
       if (state.currentApp === 'bank') renderBankApp();
+      if (state.currentApp === 'galeri') renderGalleryApp();
+      if (state.currentApp === 'catatan') renderNotesApp();
+      if (state.currentApp === 'garasi') renderGarageApp();
       if (state.currentApp === 'adegan') renderSceneTimeline();
     }
 
@@ -2184,6 +2806,7 @@
       const name = document.getElementById('new-acc-name').value.trim();
       let handle = document.getElementById('new-acc-handle').value.trim().replace(/^@+/, '').replace(/\s+/g, '_').toLowerCase();
       const phone = document.getElementById('new-acc-phone').value.trim() || `+62 812-${Math.floor(1000 + Math.random() * 9000)}-${Math.floor(1000 + Math.random() * 9000)}`;
+      const pin = document.getElementById('new-acc-pin').value.trim() || '1234';
       const bio = document.getElementById('new-acc-bio').value.trim() || 'Ada';
       const fileInput = document.getElementById('new-acc-avatar');
 
@@ -2199,6 +2822,7 @@
         name,
         handle,
         phone,
+        pin,
         bio,
         onlineStatus: 'online',
         avatar: avatarUrl,
@@ -2207,16 +2831,18 @@
         blockedUsers: [],
         following: [],
         bankAccountNo: '8801-' + Math.floor(1000 + Math.random() * 9000),
-        bankBalance: 1500000
+        bankBalance: 5000000
       };
 
       state.accounts.push(newAcc);
       state.activeAccountId = newAcc.id;
+      state.lockscreenTargetAccountId = newAcc.id;
       saveState();
 
       document.getElementById('new-acc-name').value = '';
       document.getElementById('new-acc-handle').value = '';
       document.getElementById('new-acc-phone').value = '';
+      document.getElementById('new-acc-pin').value = '1234';
       document.getElementById('new-acc-bio').value = '';
       fileInput.value = '';
 
@@ -2264,8 +2890,8 @@
             <div class="flex items-center gap-2.5 min-w-0 cursor-pointer" onclick="closeModal('modal-contacts'); openApp('pesan'); openPesanChat('${acc.id}', 'user');">
               <img src="${acc.avatar}" alt="${escapeHtml(acc.name)}" class="w-10 h-10 rounded-full object-cover shrink-0" />
               <div class="min-w-0">
-                <p class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(acc.name)}</p>
-                <p class="text-xs text-slate-500 truncate">${escapeHtml(acc.phone || '@' + acc.handle)}</p>
+                <p class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(saved ? acc.name : (acc.phone || acc.name))}</p>
+                <p class="text-xs text-slate-500 truncate">${escapeHtml(saved ? (acc.phone || '@' + acc.handle) : 'Nomor belum tersimpan')}</p>
               </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
@@ -2454,8 +3080,7 @@
       openPesanChat(newGrp.id, 'group');
     }
 
-    // Format anggota grup urut abjad, memastikan minimal 4 kata/nama terlihat sebelum "..." jika panjang
-    function formatGroupMembersAlphabetical(group, maxWords = 6) {
+    function formatGroupMembersAlphabetical(group, maxWords = 8) {
       const sortedNames = group.members
         .map(id => getAccountById(id).name)
         .sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' }));
@@ -2584,7 +3209,7 @@
           chatType: 'group',
           name: grp.name,
           avatar: grp.avatar,
-          lastMsgText: lastMsg ? `${getAccountById(lastMsg.senderId).name.split(' ')[0]}: ${lastMsg.text || '[Media]'}` : formatGroupMembersAlphabetical(grp, 6),
+          lastMsgText: lastMsg ? `${getAccountById(lastMsg.senderId).name.split(' ')[0]}: ${lastMsg.mediaDeleted ? '[Media telah dihapus]' : (lastMsg.text || '[Media]')}` : formatGroupMembersAlphabetical(grp, 8),
           lastTime: lastMsg ? lastMsg.time : '',
           lastTimestamp: lastMsg ? lastMsg.timestamp : 0,
           unreadCount: 0,
@@ -2592,7 +3217,7 @@
         });
       });
 
-      // 2. Kontak personal
+      // 2. Kontak personal (termasuk nomor baru seperti Leonard Frederick jika ada riwayat pesan)
       state.accounts.filter(a => a.id !== myId).forEach(peer => {
         const peerMsgs = state.pesanMessages
           .filter(m => m.chatType === 'user' && ((m.senderId === myId && m.receiverId === peer.id) || (m.senderId === peer.id && m.receiverId === myId && m.delivered)))
@@ -2613,7 +3238,7 @@
           chatType: 'user',
           name: hasSaved ? peer.name : (peer.phone || peer.name),
           avatar: peer.avatar,
-          lastMsgText: lastMsg ? (lastMsg.text || '[Media]') : (peer.bio || 'Ada'),
+          lastMsgText: lastMsg ? (lastMsg.mediaDeleted ? '[Media telah dihapus]' : (lastMsg.text || '[Media]')) : (peer.bio || 'Ada'),
           lastTime: lastMsg ? lastMsg.time : '',
           lastTimestamp: lastMsg ? lastMsg.timestamp : 0,
           unreadCount,
@@ -2714,7 +3339,7 @@
 
         document.getElementById('pesan-peer-avatar').src = grp.avatar;
         document.getElementById('pesan-peer-name').textContent = grp.name;
-        document.getElementById('pesan-peer-status').textContent = formatGroupMembersAlphabetical(grp, 6);
+        document.getElementById('pesan-peer-status').textContent = formatGroupMembersAlphabetical(grp, 8);
 
         blockedBadge.classList.add('hidden');
         unsavedBanner.classList.add('hidden');
@@ -2746,7 +3371,6 @@
         );
       }
 
-      // Urutan kronologis asli: pesan lama di atas, pesan baru di bawah
       msgs.sort((a, b) => a.timestamp - b.timestamp);
 
       if (msgs.length === 0) {
@@ -2771,30 +3395,39 @@
 
         const isMine = m.senderId === myId;
         const senderAcc = getAccountById(m.senderId);
+        const senderSaved = isContactSaved(myId, senderAcc.id);
 
         let replyQuoteHtml = '';
         if (m.replyToId) {
           const origMsg = state.pesanMessages.find(x => x.id === m.replyToId);
           if (origMsg) {
             const origSender = getAccountById(origMsg.senderId);
+            const origLabel = origSender.id === myId ? 'Anda' : (isContactSaved(myId, origSender.id) ? origSender.name : origSender.phone);
             replyQuoteHtml = `
               <div class="mb-1.5 px-2.5 py-1.5 rounded-lg bg-black/5 border-l-4 border-emerald-600 text-[11px]">
-                <p class="font-bold text-emerald-700 truncate">${escapeHtml(origSender.id === myId ? 'Anda' : origSender.name)}</p>
-                <p class="text-slate-600 truncate">${escapeHtml(origMsg.text || '[Media]')}</p>
+                <p class="font-bold text-emerald-700 truncate">${escapeHtml(origLabel)}</p>
+                <p class="text-slate-600 truncate">${escapeHtml(origMsg.mediaDeleted ? '[Media telah dihapus]' : (origMsg.text || '[Media]'))}</p>
               </div>
             `;
           }
         }
 
         let mediaHtml = '';
-        if (m.type === 'image' && m.mediaUrl) {
+        if (m.mediaDeleted) {
+          mediaHtml = `
+            <div class="mb-1.5 px-3 py-2 rounded-lg bg-black/5 border border-black/10 text-xs italic text-slate-500 flex items-center gap-1.5">
+              <i class="fa-solid fa-ban text-[11px]"></i>
+              <span>Media telah dihapus</span>
+            </div>
+          `;
+        } else if (m.type === 'image' && m.mediaUrl) {
           mediaHtml = `<img src="${m.mediaUrl}" alt="Foto" class="rounded-lg max-h-60 w-full object-cover mb-1.5 border border-black/10" />`;
         } else if (m.type === 'video' && m.mediaUrl) {
           mediaHtml = `<video src="${m.mediaUrl}" controls class="rounded-lg max-h-60 w-full mb-1.5 bg-black"></video>`;
         }
 
         const groupSenderHeader = (state.activePesanChatType === 'group' && !isMine)
-          ? `<p class="text-[11px] font-bold text-emerald-700 mb-0.5">${escapeHtml(senderAcc.name)}</p>`
+          ? `<p class="text-[11px] font-bold text-emerald-700 mb-0.5">${escapeHtml(senderSaved ? senderAcc.name : senderAcc.phone)}</p>`
           : '';
 
         htmlParts.push(`
@@ -2873,7 +3506,7 @@
       pendingReplyMessageId = msgId;
       const sender = getAccountById(msg.senderId);
       document.getElementById('pesan-reply-sender').textContent = sender.id === state.activeAccountId ? 'Anda' : sender.name;
-      document.getElementById('pesan-reply-text').textContent = msg.text || '[Media]';
+      document.getElementById('pesan-reply-text').textContent = msg.mediaDeleted ? '[Media telah dihapus]' : (msg.text || '[Media]');
       document.getElementById('pesan-reply-preview').classList.remove('hidden');
       document.getElementById('pesan-message-input').focus();
     }
@@ -2923,8 +3556,9 @@
         isBlocked = isUserBlocked(peerId, myAcc.id) || isUserBlocked(myAcc.id, peerId);
       }
 
+      const msgId = 'm_' + Date.now();
       const newMsg = {
-        id: 'm_' + Date.now(),
+        id: msgId,
         chatType: state.activePesanChatType,
         senderId: myAcc.id,
         receiverId: state.activePesanChatType === 'user' ? state.activePesanChatId : null,
@@ -2932,6 +3566,7 @@
         type: pendingPesanMedia ? pendingPesanMedia.type : 'text',
         text,
         mediaUrl: pendingPesanMedia ? pendingPesanMedia.url : null,
+        mediaDeleted: false,
         replyToId: pendingReplyMessageId,
         delivered: !isBlocked,
         readBy: [myAcc.id],
@@ -2941,6 +3576,22 @@
       };
 
       state.pesanMessages.push(newMsg);
+
+      if (pendingPesanMedia) {
+        state.galleryItems.unshift({
+          id: 'gal_' + Date.now(),
+          accountId: myAcc.id,
+          type: pendingPesanMedia.type,
+          title: pendingPesanMedia.name || 'Media Pesan',
+          url: pendingPesanMedia.url,
+          source: 'Pesan',
+          refType: 'pesan',
+          refId: msgId,
+          timestamp: now.timestamp,
+          date: now.dateStr
+        });
+      }
+
       saveState();
 
       input.value = '';
@@ -2990,7 +3641,8 @@
         document.getElementById('call-peer-avatar').src = grp.avatar;
       } else {
         const peer = getAccountById(state.activePesanChatId);
-        document.getElementById('call-peer-name').textContent = peer.name;
+        const saved = isContactSaved(myId, peer.id);
+        document.getElementById('call-peer-name').textContent = saved ? peer.name : peer.phone;
         document.getElementById('call-peer-avatar').src = peer.avatar;
         isBlocked = isUserBlocked(peer.id, myId) || isUserBlocked(myId, peer.id);
       }
@@ -3043,6 +3695,7 @@
           type: 'text',
           text: `📞 ${statusDesc}`,
           mediaUrl: null,
+          mediaDeleted: false,
           replyToId: null,
           delivered: !isBlocked,
           readBy: [myId],
@@ -3265,7 +3918,7 @@
     }
 
     // =========================================================
-    // APLIKASI VORTEX (BERANDA SEMUA AKUN, UNFOLLOW, PROFIL & DM)
+    // APLIKASI VORTEX (NAMA LENGKAP TIDAK TERPOTONG & LIGHTBOX DETAIL)
     // =========================================================
     function switchVortexTab(tab) {
       state.vortexTab = tab;
@@ -3423,7 +4076,7 @@
       if (!file) return;
       const dataUrl = await readFileAsDataURL(file);
       const isVideo = file.type.startsWith('video/');
-      pendingVxMedia = { type: isVideo ? 'video' : 'image', url: dataUrl };
+      pendingVxMedia = { type: isVideo ? 'video' : 'image', url: dataUrl, name: file.name };
 
       const box = document.getElementById('vx-media-preview-box');
       const content = document.getElementById('vx-media-preview-content');
@@ -3444,12 +4097,14 @@
       if (!text && !pendingVxMedia) return;
 
       const now = getRealTimeInfo();
+      const postId = 'vp_' + Date.now();
       state.vortexPosts.unshift({
-        id: 'vp_' + Date.now(),
+        id: postId,
         accountId: state.activeAccountId,
         text,
         mediaType: pendingVxMedia ? pendingVxMedia.type : null,
         mediaUrl: pendingVxMedia ? pendingVxMedia.url : null,
+        mediaDeleted: false,
         repostOf: null,
         likes: [],
         comments: [],
@@ -3457,6 +4112,21 @@
         time: now.timeStr,
         date: now.dateStr
       });
+
+      if (pendingVxMedia) {
+        state.galleryItems.unshift({
+          id: 'gal_' + Date.now(),
+          accountId: state.activeAccountId,
+          type: pendingVxMedia.type,
+          title: pendingVxMedia.name || 'Postingan Vortex',
+          url: pendingVxMedia.url,
+          source: 'Vortex',
+          refType: 'vortex',
+          refId: postId,
+          timestamp: now.timestamp,
+          date: now.dateStr
+        });
+      }
 
       saveState();
       document.getElementById('vx-post-text').value = '';
@@ -3473,8 +4143,15 @@
       const commentCount = (post.comments || []).length;
 
       let mediaHtml = '';
-      if (post.mediaType === 'image' && post.mediaUrl) {
-        mediaHtml = `<img src="${post.mediaUrl}" class="mt-2.5 rounded-2xl border border-zinc-800 max-h-80 w-full object-cover" />`;
+      if (post.mediaDeleted) {
+        mediaHtml = `
+          <div class="mt-2.5 p-3 rounded-2xl border border-zinc-800 bg-zinc-900/60 text-xs italic text-zinc-400 flex items-center gap-2">
+            <i class="fa-solid fa-ban"></i>
+            <span>Media telah dihapus</span>
+          </div>
+        `;
+      } else if (post.mediaType === 'image' && post.mediaUrl) {
+        mediaHtml = `<img src="${post.mediaUrl}" onclick="openVxDetailModal('${post.id}')" class="mt-2.5 rounded-2xl border border-zinc-800 max-h-80 w-full object-cover cursor-zoom-in" />`;
       } else if (post.mediaType === 'video' && post.mediaUrl) {
         mediaHtml = `<video src="${post.mediaUrl}" controls class="mt-2.5 rounded-2xl border border-zinc-800 max-h-80 w-full bg-black"></video>`;
       }
@@ -3485,15 +4162,16 @@
         if (origPost) {
           const origAuthor = getAccountById(origPost.accountId);
           quotedHtml = `
-            <div onclick="openVortexProfile('${origAuthor.id}')" class="mt-2.5 p-3 rounded-2xl border border-zinc-800 bg-zinc-900/60 hover:bg-zinc-900 cursor-pointer space-y-1.5">
-              <div class="flex items-center gap-2">
+            <div onclick="openVxDetailModal('${origPost.id}')" class="mt-2.5 p-3 rounded-2xl border border-zinc-800 bg-zinc-900/60 hover:bg-zinc-900 cursor-pointer space-y-1.5">
+              <div class="flex flex-wrap items-center gap-1.5">
                 <img src="${origAuthor.avatar}" class="w-5 h-5 rounded-full object-cover" />
                 <span class="text-xs font-bold text-white">${escapeHtml(origAuthor.name)}</span>
                 <span class="text-xs text-zinc-400">@${escapeHtml(origAuthor.handle)} · ${origPost.time}</span>
               </div>
               ${origPost.text ? `<p class="text-xs text-zinc-200 whitespace-pre-wrap">${escapeHtml(origPost.text)}</p>` : ''}
-              ${origPost.mediaType === 'image' && origPost.mediaUrl ? `<img src="${origPost.mediaUrl}" class="rounded-xl max-h-48 w-full object-cover" />` : ''}
-              ${origPost.mediaType === 'video' && origPost.mediaUrl ? `<video src="${origPost.mediaUrl}" controls class="rounded-xl max-h-48 w-full bg-black"></video>` : ''}
+              ${origPost.mediaDeleted ? `<p class="text-[11px] italic text-zinc-400">[Media telah dihapus]</p>` : ''}
+              ${!origPost.mediaDeleted && origPost.mediaType === 'image' && origPost.mediaUrl ? `<img src="${origPost.mediaUrl}" class="rounded-xl max-h-48 w-full object-cover" />` : ''}
+              ${!origPost.mediaDeleted && origPost.mediaType === 'video' && origPost.mediaUrl ? `<video src="${origPost.mediaUrl}" controls class="rounded-xl max-h-48 w-full bg-black"></video>` : ''}
             </div>
           `;
         }
@@ -3507,10 +4185,11 @@
             <img src="${author.avatar}" alt="${escapeHtml(author.name)}" onclick="openVortexProfile('${author.id}')"
                  class="w-10 h-10 rounded-full object-cover bg-zinc-800 shrink-0 cursor-pointer" />
             <div class="flex-1 min-w-0">
-              <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-1.5 truncate cursor-pointer" onclick="openVortexProfile('${author.id}')">
-                  <span class="font-bold text-sm text-white hover:underline truncate">${escapeHtml(author.name)}</span>
-                  <span class="text-xs text-zinc-500 truncate">@${escapeHtml(author.handle)} · ${post.date ? post.date + ' ' : ''}${post.time}</span>
+              <!-- Nama lengkap tampil penuh tanpa terpotong -->
+              <div class="flex items-start justify-between gap-2">
+                <div class="cursor-pointer min-w-0 flex-1" onclick="openVortexProfile('${author.id}')">
+                  <p class="font-bold text-sm text-white hover:underline break-words leading-snug">${escapeHtml(author.name)}</p>
+                  <p class="text-xs text-zinc-500 mt-0.5">@${escapeHtml(author.handle)} · ${post.date ? post.date + ' ' : ''}${post.time}</p>
                 </div>
                 ${!isMe ? `
                   <div class="flex items-center gap-1.5 shrink-0">
@@ -3526,11 +4205,11 @@
                 ` : ''}
               </div>
 
-              ${post.text ? `<p class="text-sm text-zinc-100 mt-1 whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(post.text)}</p>` : ''}
+              ${post.text ? `<p onclick="openVxDetailModal('${post.id}')" class="text-sm text-zinc-100 mt-2 whitespace-pre-wrap break-words leading-relaxed cursor-pointer">${escapeHtml(post.text)}</p>` : ''}
               ${mediaHtml}
               ${quotedHtml}
 
-              <div class="flex items-center gap-8 mt-3 text-zinc-500 text-xs">
+              <div class="flex items-center gap-7 mt-3 text-zinc-500 text-xs">
                 <button onclick="openVxCommentModal('${post.id}')" class="flex items-center gap-1.5 hover:text-sky-400 transition">
                   <i class="fa-regular fa-comment text-sm"></i>
                   <span>${commentCount}</span>
@@ -3543,11 +4222,96 @@
                   <i class="${isLiked ? 'fa-solid' : 'fa-regular'} fa-heart text-sm"></i>
                   <span>${(post.likes || []).length}</span>
                 </button>
+                <button onclick="openVxDetailModal('${post.id}')" title="Perbesar Postingan" class="ml-auto hover:text-white transition">
+                  <i class="fa-solid fa-expand text-xs"></i>
+                </button>
               </div>
             </div>
           </div>
         </article>
       `;
+    }
+
+    function openVxDetailModal(postId) {
+      activeVxDetailPostId = postId;
+      const post = state.vortexPosts.find(p => p.id === postId);
+      if (!post) return;
+
+      const author = getAccountById(post.accountId);
+      const scrollBody = document.getElementById('vx-detail-scroll-body');
+
+      let mediaSection = '';
+      if (post.mediaDeleted) {
+        mediaSection = `<div class="p-4 rounded-xl bg-zinc-900 border border-zinc-800 text-xs italic text-zinc-400">Media telah dihapus</div>`;
+      } else if (post.mediaType === 'image' && post.mediaUrl) {
+        mediaSection = `<img src="${post.mediaUrl}" class="w-full max-h-[60vh] object-contain rounded-2xl bg-black border border-zinc-800" />`;
+      } else if (post.mediaType === 'video' && post.mediaUrl) {
+        mediaSection = `<video src="${post.mediaUrl}" controls autoplay class="w-full max-h-[60vh] rounded-2xl bg-black border border-zinc-800"></video>`;
+      }
+
+      const commentsHtml = (post.comments || []).length === 0
+        ? `<p class="text-xs text-zinc-500 text-center py-4">Belum ada balasan pada postingan ini.</p>`
+        : (post.comments || []).map(c => {
+            const cAcc = getAccountById(c.accountId);
+            return `
+              <div class="flex gap-2.5 p-3 rounded-xl bg-zinc-900/70 border border-zinc-800">
+                <img src="${cAcc.avatar}" class="w-8 h-8 rounded-full object-cover shrink-0" />
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-white">${escapeHtml(cAcc.name)} <span class="font-normal text-zinc-400">@${escapeHtml(cAcc.handle)}</span></span>
+                    <span class="text-[10px] text-zinc-500">${c.time}</span>
+                  </div>
+                  <p class="text-xs text-zinc-200 mt-1 break-words">${escapeHtml(c.text)}</p>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+      scrollBody.innerHTML = `
+        <div class="flex items-center gap-3">
+          <img src="${author.avatar}" class="w-11 h-11 rounded-full object-cover bg-zinc-800" />
+          <div>
+            <p class="font-bold text-sm text-white">${escapeHtml(author.name)}</p>
+            <p class="text-xs text-zinc-400">@${escapeHtml(author.handle)} · ${post.date ? post.date + ' ' : ''}${post.time}</p>
+          </div>
+        </div>
+        ${post.text ? `<p class="text-base text-white whitespace-pre-wrap leading-relaxed">${escapeHtml(post.text)}</p>` : ''}
+        ${mediaSection}
+        <div class="pt-3 border-t border-zinc-800 space-y-2.5">
+          <p class="text-xs font-bold uppercase tracking-wider text-zinc-400">Utas Balasan (${(post.comments || []).length})</p>
+          ${commentsHtml}
+        </div>
+      `;
+
+      document.getElementById('modal-vx-detail').classList.remove('hidden');
+    }
+
+    function submitVxDetailComment(event) {
+      event.preventDefault();
+      const input = document.getElementById('vx-detail-comment-input');
+      const text = input.value.trim();
+      if (!text || !activeVxDetailPostId) return;
+
+      const post = state.vortexPosts.find(p => p.id === activeVxDetailPostId);
+      if (!post) return;
+
+      const now = getRealTimeInfo();
+      const myAcc = getAccountById(state.activeAccountId);
+      if (!post.comments) post.comments = [];
+
+      post.comments.push({
+        id: 'vc_' + Date.now(),
+        accountId: myAcc.id,
+        replyToHandle: null,
+        text,
+        timestamp: now.timestamp,
+        time: now.timeStr
+      });
+
+      saveState();
+      input.value = '';
+      openVxDetailModal(activeVxDetailPostId);
+      renderVortexFeed();
     }
 
     function renderVortexFeed() {
@@ -3703,6 +4467,7 @@
         text: quoteText,
         mediaType: null,
         mediaUrl: null,
+        mediaDeleted: false,
         repostOf: activeRepostTargetId,
         likes: [],
         comments: [],
@@ -3744,7 +4509,7 @@
             <div class="flex items-center gap-2 min-w-0 cursor-pointer" onclick="openVortexProfile('${acc.id}')">
               <img src="${acc.avatar}" class="w-9 h-9 rounded-full object-cover bg-zinc-800 shrink-0" />
               <div class="min-w-0">
-                <p class="text-xs font-bold text-white truncate hover:underline">${escapeHtml(acc.name)}</p>
+                <p class="text-xs font-bold text-white hover:underline leading-snug">${escapeHtml(acc.name)}</p>
                 <p class="text-[11px] text-zinc-400 truncate">@${escapeHtml(acc.handle)}</p>
               </div>
             </div>
@@ -3758,7 +4523,7 @@
     }
 
     // =========================================================
-    // DIRECT MESSAGE (DM) VORTEX (KRONOLOGIS LAMA ATAS -> BARU BAWAH)
+    // DIRECT MESSAGE (DM) VORTEX
     // =========================================================
     function openNewDmModal() {
       const myId = state.activeAccountId;
@@ -3814,7 +4579,7 @@
         const last = dms[dms.length - 1];
         return {
           peer,
-          lastText: last ? (last.text || '[Media]') : `@${peer.handle}`,
+          lastText: last ? (last.mediaDeleted ? '[Media telah dihapus]' : (last.text || '[Media]')) : `@${peer.handle}`,
           lastTime: last ? last.time : '',
           lastTimestamp: last ? last.timestamp : 0
         };
@@ -3872,7 +4637,9 @@
       msgsEl.innerHTML = dms.map(d => {
         const isMine = d.senderId === myId;
         let mediaHtml = '';
-        if (d.mediaType === 'image' && d.mediaUrl) {
+        if (d.mediaDeleted) {
+          mediaHtml = `<p class="text-[11px] italic text-zinc-400 mb-1">[Media telah dihapus]</p>`;
+        } else if (d.mediaType === 'image' && d.mediaUrl) {
           mediaHtml = `<img src="${d.mediaUrl}" class="rounded-xl max-h-48 w-full object-cover mb-1.5" />`;
         } else if (d.mediaType === 'video' && d.mediaUrl) {
           mediaHtml = `<video src="${d.mediaUrl}" controls class="rounded-xl max-h-48 w-full mb-1.5 bg-black"></video>`;
@@ -3896,7 +4663,7 @@
       const file = event.target.files[0];
       if (!file) return;
       const url = await readFileAsDataURL(file);
-      pendingVxDmMedia = { type: file.type.startsWith('video/') ? 'video' : 'image', url };
+      pendingVxDmMedia = { type: file.type.startsWith('video/') ? 'video' : 'image', url, name: file.name };
       document.getElementById('vx-dm-media-name').textContent = file.name;
       document.getElementById('vx-dm-media-preview').classList.remove('hidden');
     }
@@ -3916,18 +4683,35 @@
 
       const now = getRealTimeInfo();
       const myAcc = getAccountById(state.activeAccountId);
+      const dmId = 'vdm_' + Date.now();
 
       state.vortexDms.push({
-        id: 'vdm_' + Date.now(),
+        id: dmId,
         senderId: myAcc.id,
         receiverId: state.activeVxDmPeerId,
         text,
         mediaType: pendingVxDmMedia ? pendingVxDmMedia.type : null,
         mediaUrl: pendingVxDmMedia ? pendingVxDmMedia.url : null,
+        mediaDeleted: false,
         timestamp: now.timestamp,
         time: now.timeStr,
         date: now.dateStr
       });
+
+      if (pendingVxDmMedia) {
+        state.galleryItems.unshift({
+          id: 'gal_' + Date.now(),
+          accountId: myAcc.id,
+          type: pendingVxDmMedia.type,
+          title: pendingVxDmMedia.name || 'DM Vortex',
+          url: pendingVxDmMedia.url,
+          source: 'Vortex DM',
+          refType: 'vortex_dm',
+          refId: dmId,
+          timestamp: now.timestamp,
+          date: now.dateStr
+        });
+      }
 
       saveState();
       input.value = '';
@@ -3941,6 +4725,254 @@
         body: text || 'Mengirim media di DM',
         targetApp: 'vortex'
       });
+    }
+
+    // =========================================================
+    // APLIKASI GALERI (SIMPAN & HAPUS PERMANEN HINGGA LOCALSTORAGE)
+    // =========================================================
+    function renderGalleryApp() {
+      const me = getAccountById(state.activeAccountId);
+      const grid = document.getElementById('galeri-grid');
+      const infoEl = document.getElementById('galeri-storage-info');
+
+      const myItems = (state.galleryItems || []).filter(item => item.accountId === me.id);
+      infoEl.textContent = `${myItems.length} item tersimpan untuk ${me.name}`;
+
+      if (myItems.length === 0) {
+        grid.innerHTML = `<div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center text-xs text-slate-400">Belum ada foto atau video di galeri akun ini.</div>`;
+        return;
+      }
+
+      grid.innerHTML = myItems.map(item => `
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden flex flex-col justify-between group">
+          <div class="relative aspect-square bg-black flex items-center justify-center overflow-hidden">
+            ${item.type === 'video'
+              ? `<video src="${item.url}" controls class="w-full h-full object-cover"></video>`
+              : `<img src="${item.url}" alt="${escapeHtml(item.title)}" class="w-full h-full object-cover" />`}
+            <button type="button" onclick="deleteGalleryItem('${item.id}')" title="Hapus Permanen dari Penyimpanan"
+                    class="absolute top-2 right-2 w-8 h-8 rounded-full bg-rose-600/90 hover:bg-rose-500 text-white flex items-center justify-center shadow-lg transition">
+              <i class="fa-solid fa-trash text-xs"></i>
+            </button>
+          </div>
+          <div class="p-2.5">
+            <p class="text-xs font-semibold text-white truncate">${escapeHtml(item.title || 'Media')}</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(item.source || 'Galeri')} · ${escapeHtml(item.date || '')}</p>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function uploadToGallery(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const url = await readFileAsDataURL(file);
+      const now = getRealTimeInfo();
+      const me = getAccountById(state.activeAccountId);
+
+      if (!state.galleryItems) state.galleryItems = [];
+      state.galleryItems.unshift({
+        id: 'gal_' + Date.now(),
+        accountId: me.id,
+        type: file.type.startsWith('video/') ? 'video' : 'image',
+        title: file.name,
+        url,
+        source: 'Galeri Perangkat',
+        refType: null,
+        refId: null,
+        timestamp: now.timestamp,
+        date: now.dateStr
+      });
+
+      saveState();
+      event.target.value = '';
+      renderGalleryApp();
+    }
+
+    function deleteGalleryItem(galId) {
+      const idx = (state.galleryItems || []).findIndex(g => g.id === galId);
+      if (idx === -1) return;
+      const item = state.galleryItems[idx];
+
+      if (item.refType === 'pesan' && item.refId) {
+        const msg = state.pesanMessages.find(m => m.id === item.refId);
+        if (msg) {
+          msg.mediaUrl = null;
+          msg.mediaDeleted = true;
+        }
+      } else if (item.refType === 'vortex' && item.refId) {
+        const post = state.vortexPosts.find(p => p.id === item.refId);
+        if (post) {
+          post.mediaUrl = null;
+          post.mediaDeleted = true;
+        }
+      } else if (item.refType === 'vortex_dm' && item.refId) {
+        const dm = state.vortexDms.find(d => d.id === item.refId);
+        if (dm) {
+          dm.mediaUrl = null;
+          dm.mediaDeleted = true;
+        }
+      }
+
+      state.galleryItems.splice(idx, 1);
+      saveState();
+      renderGalleryApp();
+    }
+
+    // =========================================================
+    // APLIKASI CATATAN (NOTES) DENGAN LAMPIRAN FOTO
+    // =========================================================
+    async function handleNotePhotoSelect(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      pendingNotePhotoUrl = await readFileAsDataURL(file);
+      document.getElementById('note-photo-preview-img').src = pendingNotePhotoUrl;
+      document.getElementById('note-photo-preview-box').classList.remove('hidden');
+    }
+
+    function clearPendingNotePhoto() {
+      pendingNotePhotoUrl = null;
+      document.getElementById('note-photo-input').value = '';
+      document.getElementById('note-photo-preview-box').classList.add('hidden');
+    }
+
+    function saveNewNote(event) {
+      event.preventDefault();
+      const title = document.getElementById('note-title-input').value.trim();
+      const body = document.getElementById('note-body-input').value.trim();
+      if (!title || !body) return;
+
+      const now = getRealTimeInfo();
+      const me = getAccountById(state.activeAccountId);
+      if (!state.notes) state.notes = [];
+
+      state.notes.unshift({
+        id: 'note_' + Date.now(),
+        accountId: me.id,
+        title,
+        body,
+        photoUrl: pendingNotePhotoUrl,
+        date: now.fullStr
+      });
+
+      saveState();
+      document.getElementById('note-title-input').value = '';
+      document.getElementById('note-body-input').value = '';
+      clearPendingNotePhoto();
+      renderNotesApp();
+    }
+
+    function deleteNoteItem(noteId) {
+      state.notes = (state.notes || []).filter(n => n.id !== noteId);
+      saveState();
+      renderNotesApp();
+    }
+
+    function renderNotesApp() {
+      const me = getAccountById(state.activeAccountId);
+      document.getElementById('catatan-owner-label').textContent = `Catatan pribadi milik ${me.name}`;
+      const listEl = document.getElementById('catatan-list');
+      const myNotes = (state.notes || []).filter(n => n.accountId === me.id);
+
+      if (myNotes.length === 0) {
+        listEl.innerHTML = `<div class="bg-white border border-amber-200 rounded-2xl p-8 text-center text-xs text-slate-400">Belum ada catatan tersimpan.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = myNotes.map(n => `
+        <article class="bg-white border border-amber-200 rounded-2xl p-4 shadow-xs space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h3 class="font-bold text-sm text-slate-900">${escapeHtml(n.title)}</h3>
+              <p class="text-[11px] text-slate-400">${escapeHtml(n.date)}</p>
+            </div>
+            <button type="button" onclick="deleteNoteItem('${n.id}')" class="text-slate-300 hover:text-rose-600 p-1">
+              <i class="fa-solid fa-trash text-xs"></i>
+            </button>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-700 whitespace-pre-wrap leading-relaxed">${escapeHtml(n.body)}</p>
+          ${n.photoUrl ? `<img src="${n.photoUrl}" class="rounded-xl max-h-64 w-full object-cover border border-slate-200 mt-2" />` : ''}
+        </article>
+      `).join('');
+    }
+
+    // =========================================================
+    // APLIKASI GARASI / KENDARAAN
+    // =========================================================
+    async function addVehicleEntry(event) {
+      event.preventDefault();
+      const name = document.getElementById('veh-name-input').value.trim();
+      const plate = document.getElementById('veh-plate-input').value.trim().toUpperCase();
+      const type = document.getElementById('veh-type-input').value;
+      const location = document.getElementById('veh-location-input').value.trim() || 'Garasi Utama';
+      const photoInput = document.getElementById('veh-photo-input');
+
+      if (!name || !plate) return;
+
+      let photoUrl = `https://placehold.co/800x450/0f172a/38bdf8?text=${encodeURIComponent(name)}`;
+      if (photoInput.files && photoInput.files[0]) {
+        photoUrl = await readFileAsDataURL(photoInput.files[0]);
+      }
+
+      const me = getAccountById(state.activeAccountId);
+      if (!state.vehicles) state.vehicles = [];
+      state.vehicles.unshift({
+        id: 'veh_' + Date.now(),
+        accountId: me.id,
+        name,
+        plate,
+        type,
+        location,
+        photoUrl
+      });
+
+      saveState();
+      document.getElementById('veh-name-input').value = '';
+      document.getElementById('veh-plate-input').value = '';
+      document.getElementById('veh-location-input').value = '';
+      photoInput.value = '';
+      renderGarageApp();
+    }
+
+    function deleteVehicleItem(vehId) {
+      state.vehicles = (state.vehicles || []).filter(v => v.id !== vehId);
+      saveState();
+      renderGarageApp();
+    }
+
+    function renderGarageApp() {
+      const me = getAccountById(state.activeAccountId);
+      document.getElementById('garasi-owner-label').textContent = `Unit kendaraan atas nama ${me.name}`;
+      const listEl = document.getElementById('garasi-list');
+      const myVehicles = (state.vehicles || []).filter(v => v.accountId === me.id);
+
+      if (myVehicles.length === 0) {
+        listEl.innerHTML = `<div class="col-span-full bg-slate-950 border border-slate-800 rounded-2xl p-8 text-center text-xs text-slate-400">Belum ada kendaraan di garasi akun ini.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = myVehicles.map(v => `
+        <div class="bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden shadow-lg">
+          <div class="relative h-40 bg-slate-900">
+            <img src="${v.photoUrl}" alt="${escapeHtml(v.name)}" class="w-full h-full object-cover" />
+            <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-black/75 backdrop-blur-md text-[11px] font-bold text-cyan-300 border border-cyan-500/30">
+              ${escapeHtml(v.type)}
+            </span>
+            <button type="button" onclick="deleteVehicleItem('${v.id}')" class="absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-black/70 hover:bg-rose-600 text-white flex items-center justify-center text-xs transition">
+              <i class="fa-solid fa-trash"></i>
+            </button>
+          </div>
+          <div class="p-3.5 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-bold text-sm text-white truncate">${escapeHtml(v.name)}</h3>
+              <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-[11px] font-mono font-bold text-amber-300 shrink-0">${escapeHtml(v.plate)}</span>
+            </div>
+            <p class="text-xs text-slate-400 flex items-center gap-1.5">
+              <i class="fa-solid fa-location-dot text-cyan-400 text-[11px]"></i>
+              <span class="truncate">${escapeHtml(v.location)}</span>
+            </p>
+          </div>
+        </div>
+      `).join('');
     }
 
     // =========================================================
@@ -4176,7 +5208,7 @@
       const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(state, null, 2));
       const a = document.createElement('a');
       a.href = dataStr;
-      a.download = `socialverse_backup_${Date.now()}.json`;
+      a.download = `socialverse_morris_backup_${Date.now()}.json`;
       document.body.appendChild(a);
       a.click();
       a.remove();
